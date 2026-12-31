@@ -1,4 +1,4 @@
-import time 
+import sys
 import os
 import colorama
 from colorama import Fore, Back, Style
@@ -16,14 +16,11 @@ select = input("/Games~# ")
 
 if select == '1':
     os.startfile('Games/Snake.py')
-
-if select == '2':
+elif select == '2':
     os.startfile('Games/Pong.py')
-
-if select == '3':
+elif select == '3':
     os.startfile('Games/Tetris.py')
-
-if select == '4':
+elif select == '4':
     os.startfile('Home.py')
-    time.sleep(2)
-    quit()
+
+sys.exit(0)

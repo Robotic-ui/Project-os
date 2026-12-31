@@ -1,34 +1,83 @@
 import subprocess
 import platform
-import os 
-import socket
+import os
 import time
-from tkinter.constants import COMMAND
-from turtle import Home
-
-path = 'c:/'
 
 print("Welcome to Terminal [Version: 1.0, Development Branch]")
 print("use CTRL+C at anytime to escape this terminal")
-
 print("""
-[0] Exit Terminal 
+[0] Exit Terminal
 """)
 
-# ping command
-while True:
-    usr_input = input("/Terminal~# ")
-    host = input("Enter a URL or IP to ping: ")
-    number = input("How many times do you want to ping this URL/IP? ")
+def ping(host, count):
+    system = platform.system().lower()
+    flag = '-n' if system == 'windows' else '-c'
+    try:
+        result = subprocess.run(['ping', flag, str(count), host], capture_output=True, text=True)
+        print(result.stdout if result.stdout else result.stderr)
+    except Exception as e:
+        print("Ping failed: " + str(e))
 
-    if usr_input == 'date':
+def list_dir():
+    try:
+        for entry in sorted(os.listdir('.')):
+            print(entry)
+    except Exception as e:
+        print("Error: " + str(e))
+
+while True:
+    try:
+        usr_input = input("/Terminal~# ").strip()
+    except EOFError:
+        print()
+        break
+    if not usr_input:
+        continue
+    parts = usr_input.split()
+    cmd = parts[0].lower()
+
+    if cmd in ('exit', '0', 'quit'):
+        print("Goodbye")
+        break
+    elif cmd == 'help':
+        print("Available commands:")
+        print("  help                  - show this help")
+        print("  date                  - show current date")
+        print("  ping <host> [count]   - ping a host (default 4)")
+        print("  echo <text>           - print text")
+        print("  dir / list            - list files")
+        print("  cd <path> / pwd       - change directory / print current")
+        print("  clear                 - clear screen")
+        print("  exit / 0              - exit terminal")
+    elif cmd == 'date':
         print("The Local Date Is: " + time.strftime("%m/%d/%Y"))
-    def ping(host):
-        param = '-n' if platform.system().lower() == 'windows' 
-    else '-c'
-        command = ['ping', param, number, host]
-        return subprocess.call(command)
-    print(ping(host))
-    
-    if usr_input == 0:
-        os.startfile("Home.py")
+    elif cmd == 'ping':
+        if len(parts) < 2:
+            print("Usage: ping <host> [count]")
+            continue
+        host = parts[1]
+        try:
+            count = int(parts[2]) if len(parts) >= 3 else 4
+        except ValueError:
+            print("Invalid count: " + parts[2])
+            continue
+        ping(host, count)
+    elif cmd == 'echo':
+        print(' '.join(parts[1:]))
+    elif cmd in ('dir', 'list'):
+        list_dir()
+    elif cmd == 'cd':
+        if len(parts) < 2:
+            print("Usage: cd <path>")
+            continue
+        try:
+            os.chdir(parts[1])
+            print(os.getcwd())
+        except Exception as e:
+            print("Error: " + str(e))
+    elif cmd == 'pwd':
+        print(os.getcwd())
+    elif cmd == 'clear':
+        os.system('cls' if platform.system().lower() == 'windows' else 'clear')
+    else:
+        print("Unknown command: " + cmd + " (type 'help')")

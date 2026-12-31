@@ -1,0 +1,8 @@
+# Core dependency (required)
+colorama>=0.4.6
+
+# Optional: Browser app (PyQt5 + WebEngine)
+# PyQt5
+# PyQtWebEngine
+
+# Standard library (no install needed): tkinter, turtle, subprocess, socket, time, os
