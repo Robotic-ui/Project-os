@@ -1,4 +1,5 @@
 import os
+import sys
 import colorama
 from colorama import Fore, Back, Style
 
@@ -6,6 +7,17 @@ colorama.init(autoreset=True)
 
 USERNAME_FILE = 'data/username.pass'
 PASSWORD_FILE = 'data/password.pass'
+
+
+def ask(prompt):
+    """input() that exits cleanly when stdin is exhausted (EOF guard)."""
+    try:
+        return input(prompt)
+    except EOFError:
+        print()
+        print("No more input - exiting.")
+        sys.exit(0)
+
 
 print("""
 .d8888.  .d8b.  db    db db    db  .d8b.     .d88b.  .d8888.
@@ -23,11 +35,11 @@ print("""
 [2] I Have already done the Setup
 """)
 
-setup = input("/Setup#> ")
+setup = ask("/Setup#> ")
 
 if setup == '1':
-    name = input("Please Enter your display name: ").strip()
-    pas = input("Please Enter your new Password to Login: ").strip()
+    name = ask("Please Enter your display name: ").strip()
+    pas = ask("Please Enter your new Password to Login: ").strip()
     os.makedirs('data', exist_ok=True)
     with open(USERNAME_FILE, 'w') as f:
         f.write(name)
@@ -35,7 +47,7 @@ if setup == '1':
         f.write(pas)
     print("Setup Complete!")
     print(Fore.GREEN + "Username and Password saved successfully!\n")
-    input(Fore.RED + "Press the Enter key to close this prompt!")
+    ask(Fore.RED + "Press the Enter key to close this prompt!")
     # Proceed to login with the new values
     l_n, l_p = name, pas
 else:
@@ -54,7 +66,7 @@ else:
 
 # Login system
 while True:
-    login = input("Please Enter the Password To " + l_n + ": ").strip()
+    login = ask("Please Enter the Password To " + l_n + ": ").strip()
     if login == l_p:
         os.startfile("Home.py")
         break

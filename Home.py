@@ -1,3 +1,4 @@
+import sys
 import time
 import os
 import socket
@@ -39,7 +40,7 @@ def bios_menu(l_n, l_p):
         except socket.error:
             host_name = "unknown"
             host_ip = "unknown"
-        print("[1] USER NAME: " + l_n)
+        print("USER NAME: " + l_n)
         print("HOST NAME: ", host_name)
         print("LOCAL IPS: " + host_ip)
         print("[1] Change username")
@@ -123,7 +124,7 @@ elif select == '7':
     time.sleep(0.9)
     print(Fore.RED + "[-] Logging out...\n")
     print(Fore.GREEN + "Goodbye :)")
-    quit()
+    sys.exit()
 
 else:
     print(Fore.RED + "Invalid option.")

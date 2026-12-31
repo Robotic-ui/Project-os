@@ -112,7 +112,9 @@ def quit_game():
 
 
 def any_key():
-    reset_round()
+    global game_over
+    if game_over:
+        reset_round()
 
 
 # keyboard bindings
@@ -143,8 +145,9 @@ while True:
 
     # check collision with food
     if head.distance(food) < GRID_STEP:
-        x = random.randint(-BOUND, BOUND)
-        y = random.randint(-BOUND, BOUND)
+        steps = BOUND // GRID_STEP
+        x = random.randint(-steps, steps) * GRID_STEP
+        y = random.randint(-steps, steps) * GRID_STEP
         food.goto(x, y)
 
         new_segment = turtle.Turtle()

@@ -60,25 +60,6 @@ def grid_to_turtle(x, y):
     return tx, ty
 
 
-def draw_grid():
-    for y in range(ROWS):
-        for x in range(COLS):
-            if grid[y][x]:
-                t = turtle.Turtle()
-                t.speed(0)
-                t.shape("square")
-                t.color(COLORS[grid[y][x]])
-                t.penup()
-                tx, ty = grid_to_turtle(x, y)
-                t.goto(tx, ty)
-
-
-def clear_grid_turtles():
-    # Remove any previously drawn block turtles by recreating a fresh canvas.
-    # Turtles are stored in a list for cleanup.
-    pass
-
-
 block_turtles = []
 
 
@@ -206,7 +187,7 @@ def clear_lines():
         new_grid.insert(0, [None for _ in range(COLS)])
     grid[:] = new_grid
     lines_cleared += cleared
-    score += cleared * 100 + (cleared - 1) * 50 if cleared else 0
+    score += (cleared * 100 + (cleared - 1) * 50) if cleared else 0
 
 
 def check_game_over():
