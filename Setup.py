@@ -1,12 +1,17 @@
 import os
 import sys
+import subprocess
 import colorama
 from colorama import Fore, Back, Style
 
+import auth
+
 colorama.init(autoreset=True)
 
-USERNAME_FILE = 'data/username.pass'
-PASSWORD_FILE = 'data/password.pass'
+HERE = os.path.dirname(os.path.abspath(__file__))
+USERNAME_FILE = os.path.join(HERE, 'data', 'username.pass')
+PASSWORD_FILE = os.path.join(HERE, 'data', 'password.pass')
+LOCKOUT_FILE = os.path.join(HERE, 'data', 'auth.lockout')
 
 
 def ask(prompt):
@@ -17,6 +22,11 @@ def ask(prompt):
         print()
         print("No more input - exiting.")
         sys.exit(0)
+
+
+def launch_home():
+    """Launch Home.py with the same interpreter (Windows .py associations are unreliable)."""
+    subprocess.Popen([sys.executable, os.path.join(HERE, 'Home.py')])
 
 
 print("""
@@ -39,36 +49,56 @@ setup = ask("/Setup#> ")
 
 if setup == '1':
     name = ask("Please Enter your display name: ").strip()
-    pas = ask("Please Enter your new Password to Login: ").strip()
-    os.makedirs('data', exist_ok=True)
+    # Password entry is hidden (getpass); falls back to stdin when piped (tests)
+    pas = auth.get_password("Please Enter your new Password to Login: ").strip()
+    if not name or not pas:
+        print(Fore.RED + "Error: display name and password cannot be empty.")
+        sys.exit(1)
+    os.makedirs(os.path.join(HERE, 'data'), exist_ok=True)
     with open(USERNAME_FILE, 'w') as f:
         f.write(name)
-    with open(PASSWORD_FILE, 'w') as f:
-        f.write(pas)
+    # PBKDF2-HMAC-SHA256 hashed + salted storage (never plaintext)
+    auth.store_password(pas, PASSWORD_FILE)
     print("Setup Complete!")
     print(Fore.GREEN + "Username and Password saved successfully!\n")
     ask(Fore.RED + "Press the Enter key to close this prompt!")
-    # Proceed to login with the new values
-    l_n, l_p = name, pas
+    l_n = name
+    with open(PASSWORD_FILE, 'r') as f:
+        stored = f.read().strip()
 else:
     # Option 2 (or anything else) - read existing credentials
     try:
         with open(USERNAME_FILE, 'r') as f:
             l_n = f.read().strip()
         with open(PASSWORD_FILE, 'r') as f:
-            l_p = f.read().strip()
+            stored = f.read().strip()
     except FileNotFoundError:
         print(Fore.RED + "Error: data files missing. Please run Setup option 1 first.")
         exit(1)
-    if not l_n or not l_p:
+    if not l_n or not stored:
         print(Fore.RED + "Error: data files are empty. Please run Setup option 1 first.")
         exit(1)
 
-# Login system
+# Login system — PBKDF2 verified, constant-time compare, lockout after 5 failures
 while True:
-    login = ask("Please Enter the Password To " + l_n + ": ").strip()
-    if login == l_p:
-        os.startfile("Home.py")
+    is_locked, remaining = auth.locked(LOCKOUT_FILE)
+    if is_locked:
+        print(Fore.RED + "Too many failed attempts - locked for %d more seconds." % remaining)
+        sys.exit(1)
+    try:
+        login = auth.get_password("Please Enter the Password To " + l_n + ": ").strip()
+    except EOFError:
+        print()
+        print("No more input - exiting.")
+        sys.exit(0)
+    ok, migrated = auth.login_check(login, stored, path=LOCKOUT_FILE, cred_path=PASSWORD_FILE)
+    if ok:
+        if migrated:
+            # Legacy plaintext credential was upgraded to hashed storage in place
+            with open(PASSWORD_FILE, 'w') as f:
+                f.write(migrated)
+            print("Credential migrated to PBKDF2 storage.")
+        launch_home()
         break
     else:
         print("Wrong Password!")

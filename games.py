@@ -1,8 +1,27 @@
 import sys
 import os
+import subprocess
 import colorama
 from colorama import Fore, Back, Style
 colorama.init(autoreset=True)
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def ask(prompt):
+    """input() that exits cleanly when stdin is exhausted (EOF guard)."""
+    try:
+        return input(prompt)
+    except EOFError:
+        print()
+        print("No more input - exiting.")
+        sys.exit(0)
+
+
+def launch(*parts):
+    """Launch with the same interpreter + absolute path (Windows .py associations are unreliable)."""
+    subprocess.Popen([sys.executable, os.path.join(HERE, *parts)])
+
 
 print(Fore.LIGHTCYAN_EX + "What game would you like to play?")
 print("""
@@ -13,22 +32,20 @@ print("""
 [5] Go back to Home
 """)
 
-select = input("/Games~# ")
+select = ask("/Games~# ")
 
 if select == '1':
-    os.startfile('Games/Snake.py')
+    launch('Games', 'Snake.py')
 elif select == '2':
-    os.startfile('Games/Pong.py')
+    launch('Games', 'Pong.py')
 elif select == '3':
-    os.startfile('Games/Tetris.py')
+    launch('Games', 'Tetris.py')
 elif select == '4':
-    # Launch with the SAME interpreter running games.py (guaranteed to have
-    # pygame) instead of os.startfile, which relies on the .py file association
-    # (unreliable/broken on some Windows boxes -> window flashes and closes).
-    import subprocess
-    _here = os.path.dirname(os.path.abspath(__file__))
-    subprocess.Popen([sys.executable, os.path.join(_here, 'Games', 'WOP', 'main.py')])
+    launch('Games', 'WOP', 'main.py')
 elif select == '5':
-    os.startfile('Home.py')
+    launch('Home.py')
+else:
+    print(Fore.RED + "Invalid option.")
+    sys.exit(1)
 
 sys.exit(0)

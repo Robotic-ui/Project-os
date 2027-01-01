@@ -132,3 +132,57 @@ Visual playtest PNGs regenerated and reviewed: verdict band, missiles + explosio
   spreading targets; explosions deep-copied so ages don't drift after capture. Regenerated all PNGs
   to scratch wop_shots (wop_standby.png, wop_buildup.png, wop_attack.png, wop_aftermath.png, wop_hud.png).
 - **Gates:** 34/34 pytest (WOP + repo root), `main.py --smoke --frames 5` exit 0, smoke_test.py 4/4.
+
+## Security phase — auth + hardening (2027-01-01)
+
+Security squad (1 builder + 3 stress-testers + 1 reviewer). Tester agents were stopped
+mid-run by the Administrator; their partial findings are folded in where verified. Builder
+wrote `auth.py` then hit an approval wall; remaining wiring completed by the orchestrator.
+
+### auth.py (new, stdlib only — no new deps)
+- PBKDF2-HMAC-SHA256, 100,000 iterations, 16-byte `os.urandom` salt per credential set.
+- Storage format (`data/password.pass`): `pbkdf2_sha256$iterations$hex_salt$hex_hash`;
+  atomic writes (temp file + os.replace); best-effort chmod 0o600.
+- Constant-time comparison via `hmac.compare_digest`.
+- **Legacy auto-migration:** content not starting with `pbkdf2_sha256$` is treated as
+  plaintext and upgraded in place on first successful verification (E2E-verified: plaintext
+  gone, old password still valid, no plaintext survives).
+- **Lockout:** 5 consecutive failures → 60s lock (`data/auth.lockout` JSON), auto-clears on
+  expiry; enforced in Setup.py login loop and Home.py BIOS.
+- Hidden entry: `getpass.getpass()`; non-tty (piped/CI/tests) falls back to stdin — smoke
+  gate stays 4/4.
+
+### Rewiring
+- **Setup.py:** stores hashed credentials (never plaintext), login via `auth.login_check`
+  with lockout + EOF guards, launches Home.py via `sys.executable` (absolute path).
+- **Home.py:** BIOS login through auth (hidden entry, lockout), change-password validates
+  double entry, all launches via `subprocess` + `sys.executable` + absolute path
+  (Windows `.py` associations are broken on this machine).
+
+### Launcher / term hardening
+- **games.py:** EOF guard, invalid-option feedback, all games launch via
+  `subprocess` + `sys.executable` (absolute paths).
+- **term.py:** `cd` accepts paths containing spaces; `ping` rejects hosts starting with `-`
+  (flag-injection guard). No other shell-execution surface (ping uses list-form subprocess).
+
+### Reviewer findings addressed
+- **Critical:** root `password.pass` was git-tracked (committed 2021 as `a167155`, literal
+  `test`) — removed from tracking + disk, added to `.gitignore`. (String remains in old
+  history; it is a 2021 mock-OS test password.)
+- **High:** password echo via `input()` — resolved (getpass everywhere).
+- **High:** cwd-dependent relative launches — resolved (absolute-path subprocess launches).
+- **Medium:** WOP `main.py` dead code (`clock.tick(60) * 0 +`) — fixed.
+- **No action needed:** fileExpl/Browser/Editor take paths only from user-driven dialogs
+  (no free-text path input → no traversal/injection surface); documented as such.
+
+### Tests
+- `tests/test_auth.py` (new, 5 tests): hash round-trip, legacy migration, failure-reset on
+  success, lockout trigger + expiry (frozen clock), piped getpass fallback.
+- E2E probe (temp repo copy): legacy plaintext migration + wrong-password rejection, clean
+  exit, no traceback.
+- Gates: test_auth 5/5, WOP pytest 34/34, smoke_test.py 4/4, py_compile all OK.
+
+### Known gaps (documented, not blockers)
+- smoke_test still doesn't exercise games.py / GUI apps / WOP launcher path (tester noted
+  it; left as follow-up — no test agents running by Administrator request).
+- Lockout is a local JSON file — fine for a mock OS, insufficient for a real OS.

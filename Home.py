@@ -2,37 +2,76 @@ import sys
 import time
 import os
 import socket
+import subprocess
 import colorama
 from colorama import Fore, Back, Style
 
+import auth
+
 colorama.init(autoreset=True)
 
-USERNAME_FILE = 'data/username.pass'
-PASSWORD_FILE = 'data/password.pass'
+HERE = os.path.dirname(os.path.abspath(__file__))
+USERNAME_FILE = os.path.join(HERE, 'data', 'username.pass')
+PASSWORD_FILE = os.path.join(HERE, 'data', 'password.pass')
+LOCKOUT_FILE = os.path.join(HERE, 'data', 'auth.lockout')
+
+
+def ask(prompt):
+    """input() that exits cleanly when stdin is exhausted (EOF guard)."""
+    try:
+        return input(prompt)
+    except EOFError:
+        print()
+        print("No more input - exiting.")
+        sys.exit(0)
+
+
+def launch(*parts):
+    """Launch with the same interpreter + absolute path (associations/cwd unreliable)."""
+    subprocess.Popen([sys.executable, os.path.join(HERE, *parts)])
+
 
 def load_credentials():
+    """Return (username, stored_password_string) or (None, None)."""
     try:
         with open(USERNAME_FILE, 'r') as f:
             l_n = f.read().strip()
         with open(PASSWORD_FILE, 'r') as f:
-            l_p = f.read().strip()
-        return l_n, l_p
+            stored = f.read().strip()
+        return l_n, stored
     except FileNotFoundError:
         return None, None
 
-def save_credentials(l_n, l_p):
-    os.makedirs('data', exist_ok=True)
+
+def save_username(l_n, stored):
+    os.makedirs(os.path.join(HERE, 'data'), exist_ok=True)
     with open(USERNAME_FILE, 'w') as f:
         f.write(l_n)
     with open(PASSWORD_FILE, 'w') as f:
-        f.write(l_p)
+        f.write(stored)
 
-def bios_menu(l_n, l_p):
+
+def bios_menu(l_n, stored):
     while True:
-        b_login = input(str("Please Enter the Password To " + l_n + " To open BIOS: ")).strip()
-        if b_login != l_p:
+        is_locked, remaining = auth.locked(LOCKOUT_FILE)
+        if is_locked:
+            print(Fore.RED + "Too many failed attempts - locked for %d more seconds." % remaining)
+            return l_n, stored
+        # BIOS password: hidden entry, lockout-enforced, same credential as login
+        try:
+            b_login = auth.get_password("Please Enter the Password To " + l_n + " To open BIOS: ").strip()
+        except EOFError:
+            print()
+            print("No more input - exiting.")
+            return l_n, stored
+        ok, migrated = auth.login_check(b_login, stored, path=LOCKOUT_FILE, cred_path=PASSWORD_FILE)
+        if not ok:
             print(Fore.RED + "Wrong password to " + l_n)
             continue
+        if migrated:
+            with open(PASSWORD_FILE, 'w') as f:
+                f.write(migrated)
+            stored = migrated
         print(Fore.CYAN + "Opening BIOS...")
         try:
             host_name = socket.gethostname()
@@ -45,28 +84,35 @@ def bios_menu(l_n, l_p):
         print("LOCAL IPS: " + host_ip)
         print("[1] Change username")
         print("[2] Change password")
-        edit_b = input("Enter [1] or [2] To change settings (or [q] to quit): ").strip().lower()
+        edit_b = ask("Enter [1] or [2] To change settings (or [q] to quit): ").strip().lower()
         if edit_b == '1':
-            edit_n = input("Please Enter a new username: ").strip()
+            edit_n = ask("Please Enter a new username: ").strip()
             if edit_n:
                 l_n = edit_n
-                save_credentials(l_n, l_p)
+                save_username(l_n, stored)
                 print("Username changed to " + edit_n)
-                input(Fore.RED + "Press Enter to close this prompt\n")
+                ask(Fore.RED + "Press Enter to close this prompt\n")
         elif edit_b == '2':
-            edit_p = input("Enter a new Password: ").strip()
-            if edit_p:
-                l_p = edit_p
-                save_credentials(l_n, l_p)
+            new_p = auth.get_password("Enter a new Password: ").strip()
+            confirm_p = auth.get_password("Confirm new Password: ").strip()
+            if not new_p:
+                print(Fore.RED + "Password cannot be empty.")
+            elif new_p != confirm_p:
+                print(Fore.RED + "Passwords do not match.")
+            else:
+                auth.store_password(new_p, PASSWORD_FILE)
+                with open(PASSWORD_FILE, 'r') as f:
+                    stored = f.read().strip()
                 print(Fore.GREEN + "Password changed Successfully")
         elif edit_b in ('q', 'quit', 'exit'):
-            return l_n, l_p
+            return l_n, stored
         else:
             print("Invalid option.")
 
-l_n, l_p = load_credentials()
 
-if not l_n or not l_p:
+l_n, stored = load_credentials()
+
+if not l_n or not stored:
     print(Fore.RED + "Error: credentials not found. Please run Setup.py first.")
     exit(1)
 
@@ -93,31 +139,30 @@ print("""
 [7] Exit \n
 """)
 
-select = input("/~# ")
+select = ask("/~# ")
 
 if select == '1':
-    os.startfile('Browser.py')
+    launch('Browser.py')
 
 elif select == '2':
-    os.startfile('Editor.py')
+    launch('Editor.py')
 
 elif select == '3':
-    os.startfile('fileExpl.py')
+    launch('fileExpl.py')
 
 elif select == '4':
-    l_n, l_p = bios_menu(l_n, l_p)
+    l_n, stored = bios_menu(l_n, stored)
 
 elif select == '5':
     print(Fore.GREEN + "Opening Terminal...")
     time.sleep(0.8)
     print(Fore.RED + "This Terminal is for Testing purposes **ONLY** and is in active development")
-    os.startfile('term.py')
+    launch('term.py')
 
 elif select == '6':
     print(Fore.GREEN + "[+] Opening Games...")
     time.sleep(0.6)
-    os.startfile('games.py')
-    input()
+    launch('games.py')
 
 elif select == '7':
     print(Fore.RED + "[-] Exiting Home screen...")

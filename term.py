@@ -56,6 +56,9 @@ while True:
             print("Usage: ping <host> [count]")
             continue
         host = parts[1]
+        if host.startswith('-'):
+            print("Invalid host: must not start with '-'")
+            continue
         try:
             count = int(parts[2]) if len(parts) >= 3 else 4
         except ValueError:
@@ -70,8 +73,9 @@ while True:
         if len(parts) < 2:
             print("Usage: cd <path>")
             continue
+        path = ' '.join(parts[1:])  # support paths containing spaces
         try:
-            os.chdir(parts[1])
+            os.chdir(path)
             print(os.getcwd())
         except Exception as e:
             print("Error: " + str(e))

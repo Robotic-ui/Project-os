@@ -11,13 +11,14 @@ Hobby Python "mock OS" (Inark os), beginner-written in a week. Long-term ambitio
 | Home.py | Main menu / login hub | `python Home.py` (or via os.startfile) | colorama, socket, time | core-flow |
 | term.py | Terminal app (ping) | launched from Home | (stdlib) | core-flow |
 | games.py | Games menu | launched from Home | colorama, os | games |
-| Pong.py | Pong game | os.startfile('Games/Pong.py') | turtle, tkinter, audio | games |
-| Snake.py | Snake game | os.startfile('Games/Snake.py') | turtle, tkinter, audio | games |
-| Games/Tetris.py | Tetris game (missing) | os.startfile('Games/Tetris.py') | turtle, tkinter | games |
-| Games/WOP/ | War Operations Plan — DEFCON/ICBM-style thermonuclear-war sim (ASCII map + pygame sprites); sim core is pure Python (no pygame) and doubles as the Inark-OS Phase 4 native-port spec | os.startfile('Games/WOP/main.py'); `python -m pytest Games/WOP/tests -q` | pygame | games |
-| Editor.py | Text editor GUI | os.startfile('Editor.py') | tkinter | gui-apps |
-| fileExpl.py | File explorer GUI | os.startfile('fileExpl.py') | tkinter | gui-apps |
-| Browser.py | Search-engine browser GUI | os.startfile('Browser.py') | PyQt5 | gui-apps |
+| Games/Pong.py | Pong game | `python Games/Pong.py` (subprocess via games.py) | turtle, tkinter, audio | games |
+| Games/Snake.py | Snake game | `python Games/Snake.py` (subprocess via games.py) | turtle, tkinter, audio | games |
+| Games/Tetris.py | Tetris game | `python Games/Tetris.py` (subprocess via games.py) | turtle, tkinter | games |
+| Games/WOP/ | War Operations Plan — DEFCON/ICBM-style thermonuclear-war sim (ASCII map + pygame sprites); sim core is pure Python (no pygame) and doubles as the Inark-OS Phase 4 native-port spec | subprocess via games.py (sys.executable); `python -m pytest Games/WOP/tests -q` | pygame | games |
+| auth.py | PBKDF2-HMAC-SHA256 credential storage, lockout, hidden password entry | imported by Setup.py/Home.py | (stdlib only) | core-flow |
+| Editor.py | Text editor GUI | subprocess via Home.py (sys.executable) | tkinter | gui-apps |
+| fileExpl.py | File explorer GUI | subprocess via Home.py (sys.executable) | tkinter | gui-apps |
+| Browser.py | Search-engine browser GUI | subprocess via Home.py (sys.executable) | PyQt5 | gui-apps |
 | run.py | Single entry point (new) | `python run.py` | — | infra |
 | tests/ | Test suite (new) | `python -m pytest` / py_compile gate | — | infra |
 | data/ | Username/password storage | created by Setup.py | — | core-flow |
@@ -27,21 +28,22 @@ Hobby Python "mock OS" (Inark os), beginner-written in a week. Long-term ambitio
 | .gitignore | Ignores (new) | — | — | infra |
 
 ## Boot / data flow
-1. Setup.py creates `data/username.pass` + `data/password.pass` (fresh installs; or option 2 = already set up).
-2. Home.py reads `data/password.pass`/`data/username.pass` -> login check -> main menu.
-3. Menu launches apps via `os.startfile(...)`: Browser, Editor, fileExpl, term, games, BIOS.
+1. Setup.py creates `data/username.pass` + `data/password.pass` (password stored as `pbkdf2_sha256$iterations$salt$hash` — never plaintext; legacy plaintext auto-migrates on first verification).
+2. Home.py reads `data/username.pass` + stored hash -> auth.login_check (constant-time compare, lockout after 5 failures / 60s in `data/auth.lockout`) -> main menu.
+3. Menu launches apps via `subprocess.Popen([sys.executable, <abs path>])`: Browser, Editor, fileExpl, term, games, BIOS (Windows `.py` file associations are unreliable; cwd-independent absolute paths).
 
 ## File ownership (today)
 | Owner | Files |
 |---|---|
-| core-flow | Setup.py, Home.py, term.py |
-| games | games.py, Pong.py, Snake.py, Games/Tetris.py, Games/WOP/ |
+| core-flow | Setup.py, Home.py, term.py, auth.py |
+| games | games.py, Games/Pong.py, Games/Snake.py, Games/Tetris.py, Games/WOP/ |
 | gui-apps | Editor.py, fileExpl.py, Browser.py |
 | infra | run.py, tests/, README.md, requirements.txt, .gitignore |
 | arch-doc | ARCHITECTURE.md, PROGRESS.md |
 
 ## Conventions
 - py_compile gate: every file must pass `python -m py_compile <file>`.
-- Piped-stdin non-interactive testing (no interactive input() in CI).
+- Piped-stdin non-interactive testing (no interactive input() in CI); auth.get_password falls back to stdin when there is no tty.
 - worklog/ holds per-agent reports.
-- No git commits without asking the user for the branch.
+- Credentials: never commit `data/` or any `*.pass` file; passwords always hashed (PBKDF2-SHA256) + salted, compared with hmac.compare_digest.
+- Commit+push after each major task is pre-approved (full-autonomy standing order, 2026-12-31).

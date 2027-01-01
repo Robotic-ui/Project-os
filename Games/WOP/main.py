@@ -74,7 +74,7 @@ def run_main():
             ui.paused = False
             ui.speed = 1
         if game is None:
-            render_standby(screen, ui.menu, font, small_font, clock.tick(60) * 0 + pygame.time.get_ticks() / 1000.0)
+            render_standby(screen, ui.menu, font, small_font, pygame.time.get_ticks() / 1000.0)
             clock.tick(60)
 
     # main game loop
