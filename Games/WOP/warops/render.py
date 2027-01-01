@@ -44,9 +44,11 @@ def draw_sprites(screen, game, font, small_font):
     for name, nat in game.world["nations"].items():
         color = NATION_COLORS.get(name, AMBER)
         for i, city in enumerate(nat.cities):
-            if not city.alive:
-                continue
             x, y = city.x * TILE_SIZE, city.y * TILE_SIZE
+            if not city.alive:
+                xsurf = small_font.render("x", True, RED)
+                screen.blit(xsurf, (x + TILE_SIZE // 2 - 4, y + TILE_SIZE // 2 - 9))
+                continue
             pygame.draw.rect(screen, color, (x, y, TILE_SIZE, TILE_SIZE))
             pygame.draw.rect(screen, BLACK, (x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6))
             label = small_font.render(f"{name[:2]}-C{i+1}", True, color)
@@ -107,52 +109,47 @@ def draw_scanlines(screen):
 
 
 def render_standby(screen, menu, font, small_font, time_sec=0.0):
-    """STANDBY menu: ASCII panel styled like the board (DESIGN §2)."""
+    """STANDBY menu: centered bordered panel, both lists shown with per-stage cursor."""
     screen.fill(BLACK)
-    pygame.draw.rect(screen, (5, 12, 10), (0, 0, WINDOW_W, WINDOW_H))
-    pygame.draw.line(screen, DIM_GREEN, (0, 0), (WINDOW_W, 0), 2)
-    pygame.draw.line(screen, DIM_GREEN, (0, WINDOW_H - 2), (WINDOW_W, WINDOW_H - 2), 2)
+    panel_x, panel_y = WINDOW_W // 2 - 460, 50
+    panel_w, panel_h = 920, WINDOW_H - 110
+    pygame.draw.rect(screen, GREEN, (panel_x, panel_y, panel_w, panel_h), 3)
+    pygame.draw.rect(screen, (5, 12, 10), (panel_x + 3, panel_y + 3, panel_w - 6, panel_h - 6))
+    for gx, gy in [(panel_x - 16, panel_y - 14), (panel_x + panel_w + 8, panel_y - 14),
+                   (panel_x - 16, panel_y + panel_h + 2), (panel_x + panel_w + 8, panel_y + panel_h + 2)]:
+        screen.blit(font.render("+", True, GREEN), (gx, gy))
 
     title = font.render("WAR OPERATIONS PLAN", True, AMBER)
-    screen.blit(title, (WINDOW_W // 2 - title.get_width() // 2, 60))
-
+    screen.blit(title, (WINDOW_W // 2 - title.get_width() // 2, panel_y + 28))
     sub = small_font.render("STANDING BY — AWAITING COMMANDER", True, DIM_GREEN)
-    screen.blit(sub, (WINDOW_W // 2 - sub.get_width() // 2, 110))
+    screen.blit(sub, (WINDOW_W // 2 - sub.get_width() // 2, panel_y + 68))
 
-    # nation panel
-    y = 170
-    screen.blit(font.render("NATION  (1-4)", True, GREEN), (140, y))
-    y += 34
-    for i, name in enumerate(menu.nations):
-        color = NATION_COLORS.get(name, GREEN)
-        selected = (menu.stage == 0 and menu.nation_index == i)
-        cursor = ">" if selected else " "
-        blink = (time_sec % 0.8) < 0.4
-        text = f"{cursor} {i+1}. {name}"
-        surf = small_font.render(text, True, color if selected else WHITE)
-        screen.blit(surf, (150, y))
-        if selected and blink:
-            pygame.draw.rect(screen, (5, 12, 10), (140, y - 2, 60, 18))
-        y += 24
+    def draw_list(title_text, items, selected_index, stage_key, colors, x, y):
+        screen.blit(font.render(title_text, True, GREEN), (x, y))
+        y += 40
+        for i, item in enumerate(items):
+            selected = (selected_index == i)
+            color = colors.get(item, WHITE)
+            cursor = ">" if selected else " "
+            text = f"{cursor} {i+1}. {item}"
+            surf = small_font.render(text, True, color if selected else WHITE)
+            if selected:
+                pygame.draw.rect(screen, (30, 22, 0), (x - 6, y - 3, surf.get_width() + 12, surf.get_height() + 6))
+            screen.blit(surf, (x, y))
+            y += 34
+        return y
 
-    # difficulty panel
-    dy = y + 20
-    screen.blit(font.render("DIFFICULTY  (F1-F3 / 1-3)", True, GREEN), (140, dy))
-    dy += 34
-    for i, d in enumerate(menu.difficulties):
-        selected = (menu.stage == 1 and menu.difficulty_index == i)
-        cursor = ">" if selected else " "
-        text = f"{cursor} {i+1}. {d.upper()}"
-        surf = small_font.render(text, True, AMBER if selected else WHITE)
-        screen.blit(surf, (150, dy))
-        dy += 24
+    col_y = panel_y + 120
+    draw_list("NATION  (1-4)", menu.nations, menu.nation_index, 0,
+              NATION_COLORS, panel_x + 70, col_y)
+    draw_list("DIFFICULTY  (1-3 / F1-F3)", [d.upper() for d in menu.difficulties], menu.difficulty_index, 1,
+              {d.upper(): AMBER for d in menu.difficulties}, panel_x + panel_w // 2 + 50, col_y)
 
-    # start hint
     blink = (time_sec % 0.8) < 0.4
     hint = "ENTER / SPACE — START    Q — QUIT"
     if blink:
         surf = font.render(hint, True, WHITE)
-        screen.blit(surf, (WINDOW_W // 2 - surf.get_width() // 2, WINDOW_H - 70))
+        screen.blit(surf, (WINDOW_W // 2 - surf.get_width() // 2, panel_y + panel_h - 40))
     pygame.display.flip()
 
 
@@ -186,7 +183,7 @@ def draw_hud(screen, game, font, small_font):
     if game.log:
         screen.blit(small_font.render(game.log[-1], True, WHITE), (430, pop_y))
 
-    screen.blit(small_font.render("KEY: I=silo U=sub B=bomber A=aa R=radar M=midcourse  ~=ocean ^=mountain .=land", True, (190, 230, 200)), (10, map_bottom + HUD_H - 22))
+    screen.blit(font.render("KEY: I=silo U=sub B=bomber A=aa R=radar M=midcourse  ~=ocean ^=mountain .=land", True, (190, 230, 200)), (10, map_bottom + HUD_H - 26))
 
 
 def render(screen, game, font, small_font):

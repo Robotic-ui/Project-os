@@ -117,3 +117,18 @@ Visual playtest PNGs regenerated and reviewed: verdict band, missiles + explosio
 - **Gates:** 34/34 pytest (8 new menu tests), `main.py --smoke --frames 5` exit 0, smoke_test.py 4/4,
   PNGs regenerated to scratch wop_shots (wop_standby.png new; buildup/attack/aftermath/hud overwritten;
   attack frame forced via deterministic step-to-missiles+explosion).
+
+## Phase 4e — visual polish round (2026-12-31)
+- **STANDBY menu layout (worst offender):** rebuilt `render_standby` — whole menu now centered in a
+  bordered ASCII panel (green outline + corner '+' ticks), both NATION and DIFFICULTY columns shown
+  simultaneously with per-stage '>' cursor + amber highlight box on the selected item of each list;
+  bigger fonts (main.py 24/20, visual_playtest 22/18). MenuModel stays pygame-free, 34/34 tests green.
+- **In-map labels:** city label + KEY legend bumped (labels 18px, legend 22px font), territory fill
+  kept dim so labels pop.
+- **Destroyed city marker:** destroyed cities now render a dim red 'x' glyph (no label) so the board
+  stays legible during attacks (AM-C2-style cases).
+- **Visual tool frame stacking:** `tools/visual_playtest.py` now forces >=3 missiles + >=2 active
+  explosions (age < 3.5) at capture by launching extra rounds via `game.launch` across ticks and
+  spreading targets; explosions deep-copied so ages don't drift after capture. Regenerated all PNGs
+  to scratch wop_shots (wop_standby.png, wop_buildup.png, wop_attack.png, wop_aftermath.png, wop_hud.png).
+- **Gates:** 34/34 pytest (WOP + repo root), `main.py --smoke --frames 5` exit 0, smoke_test.py 4/4.

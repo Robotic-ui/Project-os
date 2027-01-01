@@ -20,8 +20,8 @@ os.makedirs(outdir, exist_ok=True)
 
 pygame.init()
 screen = pygame.display.set_mode((WINDOW_W, WINDOW_H))
-font = pygame.font.SysFont("monospace", 18)
-small_font = pygame.font.SysFont("monospace", 15)
+font = pygame.font.SysFont("monospace", 22)
+small_font = pygame.font.SysFont("monospace", 18)
 
 # STANDBY menu (new)
 menu = MenuModel()
@@ -46,12 +46,22 @@ while game.phase != "ATTACK" and game.time < 400:
     game.update(0.1)
 
 attack_frame = None
-for _ in range(400):
+for _ in range(800):
     if game.phase == "ATTACK":
         ai.attack_actions(game)
+        # force extra launches so >=3 missiles are in flight
+        if len(game.missiles) < 3:
+            strike_units = [u for u in game.nations[game.ai_nation]["units"]
+                            if u.alive and u.warhead_count > 0 and u.kind in ("silo", "sub", "bomber")]
+            enemy_cities = [c for name, n in game.world["nations"].items()
+                             if name != game.ai_nation for c in n.cities if c.alive]
+            enemy_cities.sort(key=lambda c: c.population, reverse=True)
+            for k, u in enumerate(strike_units[: max(0, 3 - len(game.missiles))]):
+                if enemy_cities:
+                    game.launch(game.ai_nation, enemy_cities[k % len(enemy_cities)], unit=u)
     game.update(0.1)
-    if game.missiles and len(game.missiles) >= 2 and game.explosions:
-        attack_frame = (game.missiles[:], game.explosions[:])
+    if len(game.missiles) >= 3 and sum(1 for e in game.explosions if e["age"] < 3.5) >= 2:
+        attack_frame = (game.missiles[:], [dict(e) for e in game.explosions])
         break
 
 render(screen, game, font, small_font)
