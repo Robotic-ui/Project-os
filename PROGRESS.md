@@ -86,3 +86,34 @@ difficulty, DEFEAT verdicts appear on hard):
 Playtest after: avg duration 260-274s, MC/AA intercepts live at all difficulties, pop lost
 49-105M, hard shows DEFEAT 2/10 (easy/normal still mostly SURVIVORS — next tuning round).
 Visual playtest PNGs regenerated and reviewed: verdict band, missiles + explosion confirmed.
+## Phase 4d — STANDBY menu + balance tuning + legibility pass
+- **STANDBY menu (DESIGN §2 gap, now closed):** `warops/menu.py` — pygame-free `MenuModel`
+  (stage 0 nation 1-4, stage 1 difficulty 1-3/F1-F3, ENTER/SPACE start, Q quit, arrows nav).
+  `warops/ui.py` normalizes keys and routes menu input while `game is None`; `render.py` adds
+  `render_standby` (ASCII panel: title 'WAR OPERATIONS PLAN', nation + difficulty lists, blinking
+  cursor/hint); `main.py run_main` opens in STANDBY, constructs GameState/AIController from the
+  chosen nation (AI = next nation, round-robin) and difficulty on start. `tests/test_menu.py`:
+  8 headless menu-logic tests.
+- **Balance tuning (verdict diversity at every difficulty):** before: easy 10 SURVIVORS /
+  normal 10 SURVIVORS / hard 8 SURVIVORS + 2 DEFEAT. After: easy 9 SURVIVORS + 1 TOTAL VICTORY /
+  normal 7 SURVIVORS + 1 DEFEAT + 2 TOTAL VICTORY / hard 8 SURVIVORS + 2 DEFEAT. Knobs changed:
+  | Knob | Before | After |
+  |---|---|---|
+  | YIELDS pop_loss (tactical/strategic/mega) | 0.15/0.35/0.60 | 0.40/0.60/0.85 |
+  | MIDCOURSE_INTERCEPT | 0.35 | 0.45 |
+  | AA_HIT | 0.55 | 0.60 |
+  | Warheads: silo / sub / bomber | 6 / 4 / 1 | 8 / 5 / 1 |
+  | AI balanced doctrine | silo,aa,radar,sub,bomber | silo,aa,radar,sub,midcourse,bomber |
+  | AI aggressive doctrine | silo,bomber,midcourse,radar | silo,bomber,midcourse,aa,radar |
+  | Verdict thresholds (strict/loose, pop share) | 0.25/0.50 | 0.35/0.70 |
+  | AI easy launch cooldown | 8+7*(1-reaction) (~11.5s) | 16.0s |
+  | HumanLikePolicy outcome | alive-based | W=TOTAL VICTORY, L=DEFEAT, else D |
+- **Legibility pass:** font 16/13 → 20/16 (main.py), 12/11 → 18/15 (visual_playtest.py); legend
+  color (140,170,150) → (190,230,200); verdict band kept amber-on-black, now larger.
+- **Playtest after (AI-vs-AI, seeds 1-10):** attack-phase avg: easy 64.3s, normal 68.7s, hard 61.3s
+  (>60s); intercept rate total (vs unopposed launches, defenses present): easy 0.41, normal 0.37,
+  hard 0.41 (30-60% band); zero crashes. Human-like policy: easy 1 W + 9 D; normal 2 W + 2 L + 6 D;
+  hard 0 W + 1 L + 9 D.
+- **Gates:** 34/34 pytest (8 new menu tests), `main.py --smoke --frames 5` exit 0, smoke_test.py 4/4,
+  PNGs regenerated to scratch wop_shots (wop_standby.png new; buildup/attack/aftermath/hud overwritten;
+  attack frame forced via deterministic step-to-missiles+explosion).

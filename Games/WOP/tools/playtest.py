@@ -81,6 +81,7 @@ def run_match(seed, difficulty, player_policy=None, ai_policy=None):
         "seed": seed,
         "difficulty": difficulty,
         "duration": game.time,
+        "attack_time": game.attack_timer,
         "verdict": game.verdict,
         "pop_lost": total_lost,
         "launches": launch_count,
@@ -173,17 +174,18 @@ def main():
     print("=" * 78)
     print("Aggregate (AI-vs-AI)")
     print("=" * 78)
-    print(f"{'diff':8s} {'avg dur':>8s} {'avg pop lost':>13s} {'avg launches':>13s} {'MC rate':>8s} {'AA rate':>8s} {'avg tech':>8s} {'avg units':>9s}")
+    print(f"{'diff':8s} {'avg dur':>8s} {'attack':>8s} {'avg pop lost':>13s} {'avg launches':>13s} {'MC rate':>8s} {'AA rate':>8s} {'avg tech':>8s} {'avg units':>9s}")
     for diff in DIFFICULTIES:
         sub = [r for r in rows if r["difficulty"] == diff]
         avg_dur = sum(r["duration"] for r in sub) / len(sub)
+        avg_atk = sum(r["attack_time"] for r in sub) / len(sub)
         avg_lost = sum(r["pop_lost"] for r in sub) / len(sub)
         avg_launch = sum(r["launches"] for r in sub) / len(sub)
         avg_mc = sum(r["midcourse"] for r in sub) / len(sub)
         avg_aa = sum(r["aa"] for r in sub) / len(sub)
         avg_tech = sum(r["tech"] for r in sub) / len(sub)
         avg_units = sum(r["units"] for r in sub) / len(sub)
-        print(f"{diff:8s} {avg_dur:8.1f} {avg_lost/1_000_000:12.1f}M {avg_launch:13.1f} {avg_mc:8.2f} {avg_aa:8.2f} {avg_tech:8.1f} {avg_units:9.1f}")
+        print(f"{diff:8s} {avg_dur:8.1f} {avg_atk:7.1f}s {avg_lost/1_000_000:12.1f}M {avg_launch:13.1f} {avg_mc:8.2f} {avg_aa:8.2f} {avg_tech:8.1f} {avg_units:9.1f}")
 
     # interception rate: intercepts / launches (per layer)
     print()
@@ -205,9 +207,8 @@ def main():
             r = run_match(seed, diff, player_policy=policy)
             verdict = r["verdict"]
             # human won if verdict indicates AZURE victory (TOTAL VICTORY / SURVIVORS with AZURE alive)
-            human_alive = r["player_pop"] > 0
-            ai_alive = r["ai_pop"] > 0
-            outcome = "W" if (human_alive and not ai_alive) else ("L" if (not human_alive and ai_alive) else ("D" if not human_alive and not ai_alive else "S"))
+            verdict = r["verdict"]
+            outcome = "W" if verdict == "TOTAL VICTORY" else ("L" if verdict == "DEFEAT" else "D")
             print(f"seed={r['seed']:2d} diff={r['difficulty']:6s} dur={r['duration']:6.1f}s verdict={verdict:32s} outcome={outcome} pop_lost={r['pop_lost']//1_000_000}M launches={r['launches']:2d}")
 
     print()

@@ -55,7 +55,7 @@ class Unit:
         self.x = x
         self.y = y
         self.warhead_count = {
-            "silo": 6, "sub": 4, "bomber": 1,
+            "silo": 8, "sub": 5, "bomber": 1,
             "aa": 0, "radar": 0, "midcourse": 0,
         }.get(kind, 0)
         self.alive = True

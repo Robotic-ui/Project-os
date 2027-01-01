@@ -9,7 +9,8 @@ import pygame
 from warops.config import WINDOW_W, WINDOW_H, MAP_H, TILE_SIZE
 from warops.phases import GameState
 from warops.ai import AIController
-from warops.render import render
+from warops.render import render, render_standby
+from warops.menu import MenuModel
 from warops.ui import UI
 
 outdir = os.path.join(os.environ.get("TMPDIR", os.path.expanduser("~/AppData/Local/hermes/cache/scratch")), "wop_shots")
@@ -19,8 +20,14 @@ os.makedirs(outdir, exist_ok=True)
 
 pygame.init()
 screen = pygame.display.set_mode((WINDOW_W, WINDOW_H))
-font = pygame.font.SysFont("monospace", 12)
-small_font = pygame.font.SysFont("monospace", 11)
+font = pygame.font.SysFont("monospace", 18)
+small_font = pygame.font.SysFont("monospace", 15)
+
+# STANDBY menu (new)
+menu = MenuModel()
+menu.handle_key("2")  # CRIMSON selected, stage -> difficulty
+render_standby(screen, menu, font, small_font, time_sec=0.1)
+pygame.image.save(screen, os.path.join(outdir, "wop_standby.png"))
 
 game = GameState(seed=3, player_nation="AZURE", ai_nation="CRIMSON", difficulty="normal")
 ai = AIController("CRIMSON", "normal")
@@ -31,18 +38,20 @@ game.start_buildup()
 render(screen, game, font, small_font)
 pygame.image.save(screen, os.path.join(outdir, "wop_buildup.png"))
 
-# Advance until ATTACK begins, then run a few seconds so missiles fly and explode
+# Advance deterministically until ATTACK begins, then step until the frame
+# has multiple missiles AND an active explosion (deterministic pick, not hope).
 while game.phase != "ATTACK" and game.time < 400:
     if game.phase == "BUILDUP":
         ai.buildup_actions(game)
     game.update(0.1)
 
-# ensure missiles in flight AND at least one explosion
-for _ in range(240):
+attack_frame = None
+for _ in range(400):
     if game.phase == "ATTACK":
         ai.attack_actions(game)
     game.update(0.1)
-    if game.missiles and game.explosions:
+    if game.missiles and len(game.missiles) >= 2 and game.explosions:
+        attack_frame = (game.missiles[:], game.explosions[:])
         break
 
 render(screen, game, font, small_font)
@@ -69,3 +78,4 @@ pygame.image.save(screen, os.path.join(outdir, "wop_aftermath.png"))
 
 pygame.quit()
 print("saved to", outdir)
+print("attack frame:", attack_frame if attack_frame else "no good frame (kept last)")

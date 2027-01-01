@@ -45,14 +45,14 @@ DEFCON_END = 2
 
 # Warhead yields (index 0=tactical, 1=strategic, 2=mega)
 YIELDS = [
-    {"name": "tactical", "blast": 3, "flight": 8, "pop_loss": 0.15},
-    {"name": "strategic", "blast": 5, "flight": 12, "pop_loss": 0.35},
-    {"name": "mega", "blast": 8, "flight": 18, "pop_loss": 0.60},
+    {"name": "tactical", "blast": 3, "flight": 8, "pop_loss": 0.40},
+    {"name": "strategic", "blast": 5, "flight": 12, "pop_loss": 0.60},
+    {"name": "mega", "blast": 8, "flight": 18, "pop_loss": 0.85},
 ]
 
 # Interception probabilities
-MIDCOURSE_INTERCEPT = 0.35
-AA_HIT = 0.55
+MIDCOURSE_INTERCEPT = 0.45
+AA_HIT = 0.60
 RADAR_RANGE = 90
 MIDCOURSE_RANGE = 60
 AA_RANGE = 40

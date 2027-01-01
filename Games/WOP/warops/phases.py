@@ -76,15 +76,15 @@ class GameState:
         ap = self.world["nations"][self.ai_nation].total_population()
         pp_frac = pp / self.initial_pop[self.player_nation]
         ap_frac = ap / self.initial_pop[self.ai_nation]
-        if pp_frac <= 0.25 and ap_frac <= 0.25:
+        if pp_frac <= 0.35 and ap_frac <= 0.35:
             return "MUTUAL ASSURED DESTRUCTION"
-        if pp_frac <= 0.25:
+        if pp_frac <= 0.35:
             return "DEFEAT"
-        if ap_frac <= 0.25:
+        if ap_frac <= 0.35:
             return "TOTAL VICTORY"
-        if pp_frac <= 0.5 and ap_frac > pp_frac:
+        if pp_frac <= 0.7 and ap_frac > pp_frac:
             return "DEFEAT"
-        if ap_frac <= 0.5 and pp_frac > ap_frac:
+        if ap_frac <= 0.7 and pp_frac > ap_frac:
             return "TOTAL VICTORY"
         return "SURVIVORS"
 

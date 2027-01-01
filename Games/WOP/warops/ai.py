@@ -11,9 +11,9 @@ class AIController:
     """
 
     DOCTRINES = {
-        "aggressive": ["silo", "bomber", "midcourse", "radar"],
+        "aggressive": ["silo", "bomber", "midcourse", "aa", "radar"],
         "turtle": ["aa", "radar", "sub", "midcourse"],
-        "balanced": ["silo", "aa", "radar", "sub", "bomber"],
+        "balanced": ["silo", "aa", "radar", "sub", "midcourse", "bomber"],
     }
 
     DIFF_TO_DOCTRINE = {"easy": "turtle", "normal": "balanced", "hard": "aggressive"}
@@ -26,6 +26,8 @@ class AIController:
         self.reaction = cfg["reaction"]
         # per-unit launch cooldown (seconds) — higher reaction = faster launches
         self.launch_cooldown = 8.0 + 7.0 * (1.0 - self.reaction)
+        if difficulty == "easy":
+            self.launch_cooldown = 16.0
         self._last_launch = {}
 
     def buildup_actions(self, game):
