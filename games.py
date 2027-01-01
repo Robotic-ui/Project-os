@@ -22,7 +22,12 @@ elif select == '2':
 elif select == '3':
     os.startfile('Games/Tetris.py')
 elif select == '4':
-    os.startfile('Games/WOP/main.py')
+    # Launch with the SAME interpreter running games.py (guaranteed to have
+    # pygame) instead of os.startfile, which relies on the .py file association
+    # (unreliable/broken on some Windows boxes -> window flashes and closes).
+    import subprocess
+    _here = os.path.dirname(os.path.abspath(__file__))
+    subprocess.Popen([sys.executable, os.path.join(_here, 'Games', 'WOP', 'main.py')])
 elif select == '5':
     os.startfile('Home.py')
 

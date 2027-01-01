@@ -100,10 +100,22 @@ def run_main():
 
 
 if __name__ == "__main__":
-    if "--smoke" in sys.argv:
-        frames = 10
-        if "--frames" in sys.argv:
-            frames = int(sys.argv[sys.argv.index("--frames") + 1])
-        sys.exit(run_smoke(frames))
-    else:
-        sys.exit(run_main())
+    try:
+        if "--smoke" in sys.argv:
+            frames = 10
+            if "--frames" in sys.argv:
+                frames = int(sys.argv[sys.argv.index("--frames") + 1])
+            sys.exit(run_smoke(frames))
+        else:
+            sys.exit(run_main())
+    except SystemExit:
+        raise
+    except Exception:
+        # Keep the console open with the traceback instead of flashing shut
+        # (launched via games.py menu -> subprocess console would vanish).
+        import traceback
+        traceback.print_exc()
+        try:
+            input("WOP crashed - press Enter to close.")
+        except EOFError:
+            pass
