@@ -33,8 +33,10 @@ def run_smoke(frames=10):
                 return 0
         if not ui.paused:
             game.update(0.1)
-            ai.buildup_actions(game)
-            ai.attack_actions(game)
+            if game.phase == "BUILDUP":
+                ai.buildup_actions(game)
+            if game.phase == "ATTACK":
+                ai.attack_actions(game)
         render(screen, game, font, small_font)
         clock.tick(60)
     pygame.quit()
@@ -60,8 +62,10 @@ def run_main():
         if not ui.paused:
             dt = 0.1 * ui.speed
             game.update(dt)
-            ai.buildup_actions(game)
-            ai.attack_actions(game)
+            if game.phase == "BUILDUP":
+                ai.buildup_actions(game)
+            if game.phase == "ATTACK":
+                ai.attack_actions(game)
         render(screen, game, font, small_font)
         ui.draw(screen, game, font, small_font)
         clock.tick(60)

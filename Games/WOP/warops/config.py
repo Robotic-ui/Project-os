@@ -3,12 +3,19 @@
 # Map / window
 MAP_W = 160
 MAP_H = 48
-TILE_SIZE = 10
-WINDOW_W = 1600
-WINDOW_H = 900
+TILE_SIZE = 12
+WINDOW_W = MAP_W * TILE_SIZE
+HUD_H = 150
+WINDOW_H = MAP_H * TILE_SIZE + HUD_H
 
 # Palette (CRT green/amber)
 BLACK = (0, 0, 0)
+NATION_COLORS = {
+    "AZURE": (0, 229, 190),     # cyan-green
+    "CRIMSON": (255, 60, 60),   # red
+    "AMBER": (255, 176, 0),     # amber/yellow
+    "VERDANT": (60, 220, 90),   # green
+}
 GREEN = (51, 255, 102)
 AMBER = (255, 176, 0)
 RED = (255, 51, 51)
@@ -46,9 +53,9 @@ YIELDS = [
 # Interception probabilities
 MIDCOURSE_INTERCEPT = 0.35
 AA_HIT = 0.55
-RADAR_RANGE = 40
-MIDCOURSE_RANGE = 50
-AA_RANGE = 25
+RADAR_RANGE = 90
+MIDCOURSE_RANGE = 60
+AA_RANGE = 40
 
 # AI
 AI_DIFFICULTIES = {

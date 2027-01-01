@@ -15,6 +15,7 @@ class GameState:
     def __init__(self, seed=1, seed_player=1, seed_ai=1, player_nation="AZURE",
                  ai_nation="CRIMSON", difficulty="normal", seed_rng=None):
         self.world = build_world(seed)
+        self.initial_pop = {name: nat.total_population() for name, nat in self.world["nations"].items()}
         self.rng = random.Random(seed_rng if seed_rng is not None else seed)
         self.player_nation = player_nation
         self.ai_nation = ai_nation
@@ -27,6 +28,8 @@ class GameState:
         self.missiles = []
         self.log = []
         self.verdict = None
+        self.explosions = []   # {x, y, age, blast, intercepted}
+        self.radar_flash = None
         # per-nation state
         self.nations = {}
         for name in NATIONS:
@@ -71,11 +74,17 @@ class GameState:
     def _compute_verdict(self):
         pp = self.world["nations"][self.player_nation].total_population()
         ap = self.world["nations"][self.ai_nation].total_population()
-        if pp <= 0 and ap <= 0:
+        pp_frac = pp / self.initial_pop[self.player_nation]
+        ap_frac = ap / self.initial_pop[self.ai_nation]
+        if pp_frac <= 0.25 and ap_frac <= 0.25:
             return "MUTUAL ASSURED DESTRUCTION"
-        if pp <= 0:
+        if pp_frac <= 0.25:
             return "DEFEAT"
-        if ap <= 0:
+        if ap_frac <= 0.25:
+            return "TOTAL VICTORY"
+        if pp_frac <= 0.5 and ap_frac > pp_frac:
+            return "DEFEAT"
+        if ap_frac <= 0.5 and pp_frac > ap_frac:
             return "TOTAL VICTORY"
         return "SURVIVORS"
 
@@ -108,7 +117,20 @@ class GameState:
             else:
                 if not m.intercepted:
                     detonate(m, self.world, self.rng)
+                    self.explosions.append({"x": m.target.x, "y": m.target.y, "age": 0.0,
+                                            "blast": m.yield_def["blast"], "intercepted": False})
+                else:
+                    px, py = m.position()
+                    self.explosions.append({"x": px, "y": py, "age": 0.0,
+                                            "blast": 2, "intercepted": True})
         self.missiles = surviving
+        # age explosions
+        surviving_exp = []
+        for e in self.explosions:
+            e["age"] += dt
+            if e["age"] < 4.0:
+                surviving_exp.append(e)
+        self.explosions = surviving_exp
         return self.phase
 
     def _update_buildup(self, dt):
@@ -183,6 +205,7 @@ class GameState:
                     distance(r.x, r.y, m.target.x, m.target.y) <= radar_range
                     for r in radars):
                 m.detected = True
+                self.radar_flash = self.time
                 self.log_msg(f"RADAR WARNING: {m.nation} {m.kind.upper()} -> {m.target.name}")
             # Layer 2 — midcourse intercept vs ICBMs/SLBMs
             if m.kind in ("icbm", "slbm") and "midcourse" not in m.layers_attempted \
