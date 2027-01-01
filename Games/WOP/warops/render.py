@@ -111,8 +111,8 @@ def draw_scanlines(screen):
 def render_standby(screen, menu, font, small_font, time_sec=0.0):
     """STANDBY menu: centered bordered panel, both lists shown with per-stage cursor."""
     screen.fill(BLACK)
-    panel_x, panel_y = WINDOW_W // 2 - 460, 50
-    panel_w, panel_h = 920, WINDOW_H - 110
+    panel_x, panel_y = WINDOW_W // 2 - 460, (WINDOW_H - 380) // 2
+    panel_w, panel_h = 920, 380
     pygame.draw.rect(screen, GREEN, (panel_x, panel_y, panel_w, panel_h), 3)
     pygame.draw.rect(screen, (5, 12, 10), (panel_x + 3, panel_y + 3, panel_w - 6, panel_h - 6))
     for gx, gy in [(panel_x - 16, panel_y - 14), (panel_x + panel_w + 8, panel_y - 14),
