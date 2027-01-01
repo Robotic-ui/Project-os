@@ -1,0 +1,75 @@
+"""Missile flight sim, interception layers, detonation and blast damage."""
+
+from .config import YIELDS, MIDCOURSE_INTERCEPT, AA_HIT, RADAR_RANGE, MIDCOURSE_RANGE, AA_RANGE
+
+
+class Missile:
+    """A launched projectile heading toward a target city."""
+
+    def __init__(self, nation, start_x, start_y, target, yield_tier, rng=None):
+        self.nation = nation
+        self.sx, self.sy = start_x, start_y
+        self.target = target  # City
+        self.yield_tier = yield_tier
+        self.yield_def = YIELDS[yield_tier]
+        self.flight_time = self.yield_def["flight"]
+        self.elapsed = 0.0
+        self.alive = True
+        self.intercepted = False
+        self.intercepted_by = None
+        self._rng = rng
+
+    def progress(self):
+        return min(1.0, self.elapsed / self.flight_time)
+
+    def position(self):
+        """Current grid position (linear interpolation with simple arc)."""
+        p = self.progress()
+        x = self.sx + (self.target.x - self.sx) * p
+        y = self.sy + (self.target.y - self.sy) * p
+        return x, y
+
+    def update(self, dt):
+        self.elapsed += dt
+        if self.elapsed >= self.flight_time:
+            self.alive = False
+        return self.alive
+
+
+def distance(ax, ay, bx, by):
+    return ((ax - bx) ** 2 + (ay - by) ** 2) ** 0.5
+
+
+def roll_intercept(kind, rng, tech=None):
+    """Roll an interception layer. Returns True if the missile is intercepted."""
+    if kind == "midcourse":
+        chance = MIDCOURSE_INTERCEPT
+        if tech is not None:
+            chance += tech.midcourse_bonus()
+        return rng.random() < chance
+    if kind == "aa":
+        chance = AA_HIT
+        if tech is not None:
+            chance += tech.aa_hit_bonus()
+        return rng.random() < chance
+    return False
+
+
+def detonate(missile, world, rng):
+    """Resolve detonation: population loss scaled by yield and proximity.
+    Returns (population_lost, blast_radius)."""
+    blast = missile.yield_def["blast"]
+    loss_frac = missile.yield_def["pop_loss"]
+    # proximity factor: target always gets full loss; nearby cities get scaled
+    pop_lost = 0
+    for nation in world["nations"].values():
+        for city in nation.cities:
+            if not city.alive:
+                continue
+            d = distance(city.x, city.y, missile.target.x, missile.target.y)
+            if d <= blast:
+                frac = loss_frac * max(0.2, 1.0 - d / (blast + 1))
+                lost = int(city.population * frac)
+                city.damage(lost)
+                pop_lost += lost
+    return pop_lost, blast

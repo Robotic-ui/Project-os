@@ -14,6 +14,7 @@ Hobby Python "mock OS" (Inark os), beginner-written in a week. Long-term ambitio
 | Pong.py | Pong game | os.startfile('Games/Pong.py') | turtle, tkinter, audio | games |
 | Snake.py | Snake game | os.startfile('Games/Snake.py') | turtle, tkinter, audio | games |
 | Games/Tetris.py | Tetris game (missing) | os.startfile('Games/Tetris.py') | turtle, tkinter | games |
+| Games/WOP/ | War Operations Plan — DEFCON/ICBM-style thermonuclear-war sim (ASCII map + pygame sprites); sim core is pure Python (no pygame) and doubles as the Inark-OS Phase 4 native-port spec | os.startfile('Games/WOP/main.py'); `python -m pytest Games/WOP/tests -q` | pygame | games |
 | Editor.py | Text editor GUI | os.startfile('Editor.py') | tkinter | gui-apps |
 | fileExpl.py | File explorer GUI | os.startfile('fileExpl.py') | tkinter | gui-apps |
 | Browser.py | Search-engine browser GUI | os.startfile('Browser.py') | PyQt5 | gui-apps |
@@ -34,7 +35,7 @@ Hobby Python "mock OS" (Inark os), beginner-written in a week. Long-term ambitio
 | Owner | Files |
 |---|---|
 | core-flow | Setup.py, Home.py, term.py |
-| games | games.py, Pong.py, Snake.py, Games/Tetris.py |
+| games | games.py, Pong.py, Snake.py, Games/Tetris.py, Games/WOP/ |
 | gui-apps | Editor.py, fileExpl.py, Browser.py |
 | infra | run.py, tests/, README.md, requirements.txt, .gitignore |
 | arch-doc | ARCHITECTURE.md, PROGRESS.md |

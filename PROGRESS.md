@@ -44,5 +44,15 @@ Left as-is (harmless, noted in review): Editor save trailing newline; fileExpl b
 - `Setup.py` → first-run account (data/username.pass, data/password.pass) → login → Home.py.
 - `Home.py` → 7-option menu; BIOS writes creds back to data/.
 - `term.py` → mini-shell (help/date/ping/echo/dir/cd/pwd/clear/exit).
-- `games.py` → Games/{Snake,Pong,Tetris}.py (turtle, stdlib only).
+- `games.py` → Games/{Snake,Pong,Tetris,WOP}.py (WOP = pygame thermonuclear-war sim, menu slot 4).
 - `Editor.py` / `fileExpl.py` → tkinter apps; `Browser.py` → PyQt5 (optional dep).
+
+## Phase 4 — WOP integration (2026-12-31)
+- War Operations Plan v1 built per `Games/WOP/DESIGN.md` (DEFCON/ICBM-inspired; ASCII map +
+  code-generated sprites; pure-Python sim core, pytest-tested, AI opponents, phase machine).
+- Integrated: copied from dev sandbox into `Games/WOP/`, menu slot `[4]` in games.py,
+  pygame added to requirements.txt (optional).
+- main.py fix: dummy SDL driver now set only under `--smoke` (was defaulting to headless
+  for real launches); sys.path insert makes launches cwd-independent.
+- Gates: WOP pytest green, py_compile OK, smoke_test.py re-run, `main.py --smoke` clean.
+- Native C/C++ port spec for Inark-OS Phase 4: the pygame-free sim core.

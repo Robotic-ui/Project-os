@@ -9,7 +9,8 @@ print("""
 [1] Snake
 [2] Pong
 [3] Tetris
-[4] Go back to Home
+[4] War Operations Plan (requires pygame: pip install pygame)
+[5] Go back to Home
 """)
 
 select = input("/Games~# ")
@@ -21,6 +22,8 @@ elif select == '2':
 elif select == '3':
     os.startfile('Games/Tetris.py')
 elif select == '4':
+    os.startfile('Games/WOP/main.py')
+elif select == '5':
     os.startfile('Home.py')
 
 sys.exit(0)

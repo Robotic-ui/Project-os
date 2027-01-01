@@ -5,4 +5,7 @@ colorama>=0.4.6
 # PyQt5
 # PyQtWebEngine
 
+# Optional: War Operations Plan game (Games/WOP/)
+pygame>=2.6
+
 # Standard library (no install needed): tkinter, turtle, subprocess, socket, time, os
