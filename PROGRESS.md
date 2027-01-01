@@ -67,5 +67,22 @@ Left as-is (harmless, noted in review): Editor save trailing newline; fileExpl b
 | Tests: interception untested | +8 tests (doctrine mapping, radar detection, midcourse/AA gating, no-units no-intercept, single-roll-per-layer); 26/26 pass |
 
 Left as-is (noted, non-blocking): STANDBY nation/difficulty menu not implemented (auto-starts
-normal); DEFCON reaches ATTACK at 2 instead of timer stopping at 2 (reviewer-acceptable).
+normal); DEFCON reaches ATTACK at 2 instead of timer stops at 2 (reviewer-acceptable).
 Gates: 26/26 pytest, `main.py --smoke` exit 0, repo smoke_test 4/4.
+
+## Phase 4c — playtest fix round (commit `5c828ac`, 2026-12-31)
+Headless playtest harness (`Games/WOP/tools/playtest.py`, 30 matches) exposed structural bugs;
+all fixed and re-verified (26/26 tests, gates 4/4, attack-time >60s, interceptions at every
+difficulty, DEFEAT verdicts appear on hard):
+| # | Defect | Fix |
+|---|--------|-----|
+| 1 | AI launch spam: `attack_actions()` ran every tick in every phase; every launcher fired every tick — warheads drained in BUILDUP, ATTACK ended in ~0.2s | `main.py` calls `attack_actions` only in ATTACK; per-unit launch cooldown `8 + 7*(1-reaction)`s |
+| 2 | Defense never engaged: ranges (40/50/25) << ~80-tile distances; AI placed defense units far from cities | `RADAR_RANGE=90`, `MIDCOURSE_RANGE=60`, `AA_RANGE=40`; AI places aa/radar/midcourse closest to own cities |
+| 3 | AFTERMATH verdict never rendered | prominent centered verdict band in `draw_hud`; verdict tuned to population-share thresholds (≤25% loss = decisive) — **flagged: deviates from DESIGN §2 zero-population wording** |
+| 4 | Layout: bottom ~45% of window dead black | TILE_SIZE=12, window 1920x726 = map fills width + HUD panel below |
+| 5 | Map read as "dot noise": no coastlines/colors/labels | per-nation territory fills, ocean '~' vs land dots, city labels `XX-C#`, unit glyphs I/U/B/A/R/M in nation colors, HUD legend key |
+| 6 | Trails faint, explosions invisible | 3px trails + white nose, expanding-ring bursts fading over 4s, radar-warning flash |
+
+Playtest after: avg duration 260-274s, MC/AA intercepts live at all difficulties, pop lost
+49-105M, hard shows DEFEAT 2/10 (easy/normal still mostly SURVIVORS — next tuning round).
+Visual playtest PNGs regenerated and reviewed: verdict band, missiles + explosion confirmed.
