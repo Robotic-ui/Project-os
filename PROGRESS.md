@@ -56,3 +56,16 @@ Left as-is (harmless, noted in review): Editor save trailing newline; fileExpl b
   for real launches); sys.path insert makes launches cwd-independent.
 - Gates: WOP pytest green, py_compile OK, smoke_test.py re-run, `main.py --smoke` clean.
 - Native C/C++ port spec for Inark-OS Phase 4: the pygame-free sim core.
+
+## Phase 4b — Reviewer fix-list applied (same day)
+| Defect (review) | Fix |
+|---|---|
+| ai.py: doctrine never wired to difficulty; `choose_doctrine()` dead code | `DIFF_TO_DOCTRINE` mapping in `AIController.__init__` (easy=turtle/normal=balanced/hard=aggressive); dead method removed |
+| ai.py: maxed tech track (`cost` None) passed the points check | explicit `cost is not None` guard |
+| phases.py: AA layer never invoked; radar unimplemented; `intercept_missiles` had no caller | full layered defense in `intercept_missiles` (radar detect → midcourse vs ICBM/SLBM → AA vs bomber/reentry), unit-gated by range, one roll per layer per missile; wired into `update()` during ATTACK |
+| missiles: no platform kind | `Missile.kind` (icbm/slbm/bomber) set from launch platform in `launch()` |
+| Tests: interception untested | +8 tests (doctrine mapping, radar detection, midcourse/AA gating, no-units no-intercept, single-roll-per-layer); 26/26 pass |
+
+Left as-is (noted, non-blocking): STANDBY nation/difficulty menu not implemented (auto-starts
+normal); DEFCON reaches ATTACK at 2 instead of timer stopping at 2 (reviewer-acceptable).
+Gates: 26/26 pytest, `main.py --smoke` exit 0, repo smoke_test 4/4.

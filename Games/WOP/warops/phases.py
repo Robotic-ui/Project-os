@@ -2,7 +2,8 @@
 import random
 
 from .config import (BUILDUP_SECONDS, ATTACK_MAX_SECONDS, DEFCON_START,
-                     DEFCON_END, NATIONS, YIELDS)
+                     DEFCON_END, NATIONS, YIELDS, RADAR_RANGE,
+                     MIDCOURSE_RANGE, AA_RANGE)
 from .world import build_world
 from .units import TechTree, Stockpile, Unit
 from .missiles import Missile, detonate, distance
@@ -96,6 +97,9 @@ class GameState:
             self._update_buildup(dt)
         elif self.phase == "ATTACK":
             self._update_attack(dt)
+            # layered defense runs every tick for nations with inbound missiles
+            for defender in {m.target.nation for m in self.missiles if not m.intercepted}:
+                self.intercept_missiles(defender)
         # update missiles
         surviving = []
         for m in self.missiles:
@@ -135,7 +139,10 @@ class GameState:
         if yield_tier is None:
             yield_tier = tech.yield_tier()
         tech_bonus = tech.speed_bonus()
-        m = Missile(nation, 0, 0, target_city, yield_tier, self.rng)
+        # missile kind by launch platform: silo->icbm, sub->slbm, bomber->bomber
+        kind = {"silo": "icbm", "sub": "slbm", "bomber": "bomber"}.get(
+            unit.kind, "icbm") if unit is not None else "icbm"
+        m = Missile(nation, 0, 0, target_city, yield_tier, self.rng, kind=kind)
         if unit is not None:
             m.sx, m.sy = unit.x, unit.y
             unit.warhead_count -= 1
@@ -148,17 +155,57 @@ class GameState:
         return m
 
     def intercept_missiles(self, defender_nation):
-        """Roll midcourse interception for missiles inbound to defender_nation."""
+        """Run layered defense for missiles inbound to defender_nation (DESIGN §5):
+
+        1. Radar: detects inbound missiles in range (warning log, no kill).
+        2. Midcourse site: one intercept roll vs ICBMs/SLBMs in range.
+        3. AA site: one intercept roll vs bombers (and ICBM/SLBM reentry,
+           progress >= 0.7) in range.
+
+        Each layer needs an alive unit within its range of the target city and
+        rolls at most once per missile (ICBM lesson: overlapping sites help,
+        but no defense stops everything).
+        """
+        from .missiles import roll_intercept
         tech = self.nations[defender_nation]["tech"]
+        units = self.nations[defender_nation]["units"]
+        radars = [u for u in units if u.kind == "radar" and u.alive]
+        midcourses = [u for u in units if u.kind == "midcourse" and u.alive]
+        aas = [u for u in units if u.kind == "aa" and u.alive]
+        radar_range = RADAR_RANGE + tech.radar_range_bonus()
         new_missiles = []
         for m in self.missiles:
-            if m.target.nation == defender_nation and not m.intercepted:
-                from .missiles import roll_intercept
+            if m.target.nation != defender_nation or m.intercepted:
+                new_missiles.append(m)
+                continue
+            # Layer 1 — radar detection (warn once)
+            if not m.detected and any(
+                    distance(r.x, r.y, m.target.x, m.target.y) <= radar_range
+                    for r in radars):
+                m.detected = True
+                self.log_msg(f"RADAR WARNING: {m.nation} {m.kind.upper()} -> {m.target.name}")
+            # Layer 2 — midcourse intercept vs ICBMs/SLBMs
+            if m.kind in ("icbm", "slbm") and "midcourse" not in m.layers_attempted \
+                    and any(distance(u.x, u.y, m.target.x, m.target.y) <= MIDCOURSE_RANGE
+                            for u in midcourses):
+                m.layers_attempted.add("midcourse")
                 if roll_intercept("midcourse", self.rng, tech):
                     m.intercepted = True
                     m.intercepted_by = "midcourse"
                     m.alive = False
-                    self.log_msg(f"MIDCOURSE INTERCEPTED {m.nation} missile")
+                    self.log_msg(f"MIDCOURSE INTERCEPTED {m.nation} {m.kind.upper()}")
+                    continue
+            # Layer 3 — AA point defense vs bombers and reentry vehicles
+            reentry = m.kind in ("icbm", "slbm") and m.progress() >= 0.7
+            if (m.kind == "bomber" or reentry) and "aa" not in m.layers_attempted \
+                    and any(distance(u.x, u.y, m.target.x, m.target.y) <= AA_RANGE
+                            for u in aas):
+                m.layers_attempted.add("aa")
+                if roll_intercept("aa", self.rng, tech):
+                    m.intercepted = True
+                    m.intercepted_by = "aa"
+                    m.alive = False
+                    self.log_msg(f"AA INTERCEPTED {m.nation} {m.kind.upper()}")
                     continue
             new_missiles.append(m)
         self.missiles = new_missiles

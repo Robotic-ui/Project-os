@@ -4,7 +4,11 @@ from .config import AI_DIFFICULTIES, UNIT_COSTS
 
 
 class AIController:
-    """Decides what an AI nation does each tick."""
+    """Decides what an AI nation does each tick.
+
+    Doctrine is derived from difficulty (easy->turtle, normal->balanced,
+    hard->aggressive) unless a doctrine is passed explicitly.
+    """
 
     DOCTRINES = {
         "aggressive": ["silo", "bomber", "midcourse", "radar"],
@@ -12,24 +16,24 @@ class AIController:
         "balanced": ["silo", "aa", "radar", "sub", "bomber"],
     }
 
-    def __init__(self, nation_name, difficulty="normal", doctrine="balanced"):
+    DIFF_TO_DOCTRINE = {"easy": "turtle", "normal": "balanced", "hard": "aggressive"}
+
+    def __init__(self, nation_name, difficulty="normal", doctrine=None):
         self.nation = nation_name
         self.difficulty = difficulty
-        self.doctrine = doctrine
+        self.doctrine = doctrine or self.DIFF_TO_DOCTRINE.get(difficulty, "balanced")
         cfg = AI_DIFFICULTIES.get(difficulty, AI_DIFFICULTIES["normal"])
         self.reaction = cfg["reaction"]
-
-    def choose_doctrine(self, difficulty):
-        return {"easy": "turtle", "normal": "balanced", "hard": "aggressive"}.get(difficulty, "balanced")
 
     def buildup_actions(self, game):
         """Spend points during BUILDUP: deploy units + buy tech. Returns actions taken."""
         nat = game.world["nations"][self.nation]
         stock = game.nations[self.nation]["stockpile"]
         actions = []
-        # tech first: defense then yield then delivery
+        # tech first: defense then yield then delivery (skip maxed tracks)
         for track in ("defense", "yield", "delivery"):
-            if stock.points >= (game.nations[self.nation]["tech"].cost(track) or 0):
+            cost = game.nations[self.nation]["tech"].cost(track)
+            if cost is not None and stock.points >= cost:
                 if game.buy_tech(self.nation, track):
                     actions.append(f"tech:{track}")
         # deploy units

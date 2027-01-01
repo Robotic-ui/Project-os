@@ -4,19 +4,26 @@ from .config import YIELDS, MIDCOURSE_INTERCEPT, AA_HIT, RADAR_RANGE, MIDCOURSE_
 
 
 class Missile:
-    """A launched projectile heading toward a target city."""
+    """A launched projectile heading toward a target city.
 
-    def __init__(self, nation, start_x, start_y, target, yield_tier, rng=None):
+    kind: "icbm" (silo), "slbm" (sub), or "bomber" — decides which
+    interception layers can engage it (DESIGN §5).
+    """
+
+    def __init__(self, nation, start_x, start_y, target, yield_tier, rng=None, kind="icbm"):
         self.nation = nation
         self.sx, self.sy = start_x, start_y
         self.target = target  # City
         self.yield_tier = yield_tier
         self.yield_def = YIELDS[yield_tier]
+        self.kind = kind
         self.flight_time = self.yield_def["flight"]
         self.elapsed = 0.0
         self.alive = True
         self.intercepted = False
         self.intercepted_by = None
+        self.detected = False          # radar has warned the defender
+        self.layers_attempted = set()  # one roll per missile per layer
         self._rng = rng
 
     def progress(self):
