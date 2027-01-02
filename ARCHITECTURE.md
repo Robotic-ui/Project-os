@@ -47,3 +47,4 @@ Hobby Python "mock OS" (Inark os), beginner-written in a week. Long-term ambitio
 - worklog/ holds per-agent reports.
 - Credentials: never commit `data/` or any `*.pass` file; passwords always hashed (PBKDF2-SHA256) + salted, compared with hmac.compare_digest.
 - Commit+push after each major task is pre-approved (full-autonomy standing order, 2026-12-31).
+- Known issues & accepted limitations: consolidated in PROGRESS.md § "Known issues & accepted limitations".
