@@ -72,3 +72,40 @@ def test_get_password_piped_fallback(monkeypatch):
     monkeypatch.setattr(sys.stdin, 'isatty', lambda: False, raising=False)
     monkeypatch.setattr('builtins.input', lambda prompt='': 'piped-pass')
     assert auth.get_password('pw: ') == 'piped-pass'
+
+
+def test_bom_stored_verifies_gracefully(tmp_path):
+    # BOM-prefixed stored content (Notepad-saved files) must not crash login
+    cred = str(tmp_path / 'password.pass')
+    auth.store_password('pw123', cred)
+    bommed = '\ufeff' + open(cred).read().strip()
+    assert auth.verify_password('pw123', bommed)[0]
+    assert not auth.verify_password('wrong', bommed)[0]
+
+
+def test_bom_unicode_legacy_migration(tmp_path):
+    # BOM + non-ASCII legacy password: bytes compare must not raise TypeError
+    cred = str(tmp_path / 'password.pass')
+    with open(cred, 'w', encoding='utf-8-sig') as f:
+        f.write('pässwörd🔥')
+    stored = open(cred, encoding='utf-8-sig').read().strip()
+    ok, migrated = auth.verify_password('pässwörd🔥', stored, cred)
+    assert ok and migrated and migrated.startswith('pbkdf2_sha256$')
+
+
+def test_iteration_downgrade_rejected():
+    # A stored string with iterations below the floor must be rejected (downgrade attack)
+    import hashlib
+    salt = bytes(16)
+    weak = hashlib.pbkdf2_hmac('sha256', b'pw', salt, 1).hex()
+    forged = '%s$1$%s$%s' % (auth.SCHEME, salt.hex(), weak)
+    assert not auth.verify_password('pw', forged)[0]
+
+
+def test_future_timestamp_lockout_clears(tmp_path, monkeypatch):
+    lock = str(tmp_path / 'auth.lockout')
+    fake = types.SimpleNamespace(time=lambda: 1000.0)
+    monkeypatch.setattr(auth, 'time', fake)
+    auth.save_lockout(auth.MAX_FAILURES, 5000.0, lock)  # future ts = tampered file
+    is_locked, remaining = auth.locked(path=lock)
+    assert not is_locked and remaining == 0

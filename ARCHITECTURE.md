@@ -8,7 +8,7 @@ Hobby Python "mock OS" (Inark os), beginner-written in a week. Long-term ambitio
 | File | Role | Entry point | Dependencies | Owner (sprint) |
 |---|---|---|---|---|
 | Setup.py | First-run setup / login-continue flow | `python Setup.py` | colorama | core-flow |
-| Home.py | Main menu / login hub | `python Home.py` (or via os.startfile) | colorama, socket, time | core-flow |
+| Home.py | Main menu / login hub | `python Home.py` (subprocess via run.py/Setup.py) | colorama, socket, time | core-flow |
 | term.py | Terminal app (ping) | launched from Home | (stdlib) | core-flow |
 | games.py | Games menu | launched from Home | colorama, os | games |
 | Games/Pong.py | Pong game | `python Games/Pong.py` (subprocess via games.py) | turtle, tkinter, audio | games |

@@ -50,7 +50,12 @@ setup = ask("/Setup#> ")
 if setup == '1':
     name = ask("Please Enter your display name: ").strip()
     # Password entry is hidden (getpass); falls back to stdin when piped (tests)
-    pas = auth.get_password("Please Enter your new Password to Login: ").strip()
+    try:
+        pas = auth.get_password("Please Enter your new Password to Login: ").strip()
+    except EOFError:
+        print()
+        print("No more input - exiting.")
+        sys.exit(0)
     if not name or not pas:
         print(Fore.RED + "Error: display name and password cannot be empty.")
         sys.exit(1)

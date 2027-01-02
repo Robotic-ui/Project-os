@@ -166,9 +166,9 @@ wrote `auth.py` then hit an approval wall; remaining wiring completed by the orc
   (flag-injection guard). No other shell-execution surface (ping uses list-form subprocess).
 
 ### Reviewer findings addressed
-- **Critical:** root `password.pass` was git-tracked (committed 2021 as `a167155`, literal
-  `test`) — removed from tracking + disk, added to `.gitignore`. (String remains in old
-  history; it is a 2021 mock-OS test password.)
+- **Critical:** root `password.pass` was git-tracked (committed 2021 as `a167155`, a trivial
+  2021 test value) — removed from tracking + disk, added to `.gitignore`. (String remains in
+  old history; it is a 2021 mock-OS test password.)
 - **High:** password echo via `input()` — resolved (getpass everywhere).
 - **High:** cwd-dependent relative launches — resolved (absolute-path subprocess launches).
 - **Medium:** WOP `main.py` dead code (`clock.tick(60) * 0 +`) — fixed.
@@ -186,3 +186,19 @@ wrote `auth.py` then hit an approval wall; remaining wiring completed by the orc
 - smoke_test still doesn't exercise games.py / GUI apps / WOP launcher path (tester noted
   it; left as follow-up — no test agents running by Administrator request).
 - Lockout is a local JSON file — fine for a mock OS, insufficient for a real OS.
+- Lockout tampering (garbage JSON / deleted file resets failures) is inherent to a local
+  lockout file — an attacker who can write `data/` can overwrite credentials anyway.
+
+### Pen-test + review fix round (same day, post-71af956)
+- **auth.py:** BOM strip on stored content (Notepad-saved files crashed login with
+  TypeError); legacy compare switched to utf-8 BYTES (constant-time AND unicode-safe —
+  compare_digest raises TypeError on non-ASCII str); stored iteration counts below the
+  100k floor rejected (downgrade attack); future lockout timestamps (tampered file) clear
+  instead of locking ~1h; migration write failure no longer crashes login.
+- **Setup.py / Home.py:** EOF guards added at the two remaining unguarded get_password
+  sites (reviewer must-fix).
+- **term.py:** `cd` strips surrounding quotes.
+- **smoke gate extended 4 → 10 checks** (windowless launcher/term/EOF/WOP-headless),
+  worker commit `9533853`.
+- Regression tests added: BOM-stored verify, unicode legacy migration, iteration-downgrade
+  rejection, future-timestamp lockout clear (test_auth now 9 tests).

@@ -73,7 +73,7 @@ while True:
         if len(parts) < 2:
             print("Usage: cd <path>")
             continue
-        path = ' '.join(parts[1:])  # support paths containing spaces
+        path = ' '.join(parts[1:]).strip('"')  # support spaces + quoted paths
         try:
             os.chdir(path)
             print(os.getcwd())

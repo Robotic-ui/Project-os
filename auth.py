@@ -45,18 +45,29 @@ def store_password(password, path):
 def verify_password(password, stored, path=None):
     """Verify password against stored string. Returns (ok, migrated_stored_or_None).
     On legacy plaintext match, migrates atomically if path is given."""
-    stored = stored.strip()
+    stored = stored.lstrip("\ufeff").strip()  # strip BOM (Notepad-saved files) + whitespace
     if stored.startswith(SCHEME + "$"):
         try:
             _, iters, salt_hex, hash_hex = stored.split("$", 3)
             salt = bytes.fromhex(salt_hex)
-            check = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, int(iters)).hex()
+            iterations = int(iters)
+            # Reject downgraded iteration counts stored in the credential file
+            if iterations < ITERATIONS:
+                return False, None
+            check = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations).hex()
             return hmac.compare_digest(check, hash_hex), None
         except (ValueError, AttributeError):
             return False, None
-    # Legacy plaintext
-    if hmac.compare_digest(stored, password):
-        new_stored = store_password(password, path) if path else None
+    # Legacy plaintext — BYTES compare: constant-time AND unicode-safe
+    # (compare_digest raises TypeError on non-ASCII str inputs)
+    if hmac.compare_digest(stored.encode("utf-8"), password.encode("utf-8")):
+        if path:
+            try:
+                new_stored = store_password(password, path)
+            except OSError:
+                new_stored = None  # migration write failed (read-only dir etc.) — login still succeeds
+        else:
+            new_stored = None
         return True, new_stored
     return False, None
 
@@ -92,8 +103,10 @@ def save_lockout(failures, timestamp, path=LOCKOUT_FILE):
 def locked(path=LOCKOUT_FILE):
     """Return (is_locked, remaining_seconds)."""
     failures, timestamp = load_lockout(path)
-    if failures >= MAX_FAILURES and timestamp and (time.time() - timestamp) < LOCKOUT_SECONDS:
-        remaining = int(LOCKOUT_SECONDS - (time.time() - timestamp))
+    elapsed = time.time() - timestamp
+    # Future timestamps (tampered lockout file) fall through to the clear branch
+    if failures >= MAX_FAILURES and timestamp and 0 <= elapsed < LOCKOUT_SECONDS:
+        remaining = int(LOCKOUT_SECONDS - elapsed)
         return True, max(0, remaining)
     # Expired — clear
     if failures >= MAX_FAILURES:

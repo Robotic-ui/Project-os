@@ -93,8 +93,13 @@ def bios_menu(l_n, stored):
                 print("Username changed to " + edit_n)
                 ask(Fore.RED + "Press Enter to close this prompt\n")
         elif edit_b == '2':
-            new_p = auth.get_password("Enter a new Password: ").strip()
-            confirm_p = auth.get_password("Confirm new Password: ").strip()
+            try:
+                new_p = auth.get_password("Enter a new Password: ").strip()
+                confirm_p = auth.get_password("Confirm new Password: ").strip()
+            except EOFError:
+                print()
+                print("No more input - exiting BIOS.")
+                return l_n, stored
             if not new_p:
                 print(Fore.RED + "Password cannot be empty.")
             elif new_p != confirm_p:
