@@ -281,9 +281,13 @@ out-of-bounds→False); free-cell cache (1015 cells, invalidation on deploy).
 UNRESOLVED lead: carrier-replenish probe (hermes scratch `wop_carrier.py`) showed
 fighters=1 stable over 90s with `last_replenish` frozen at 0.1 — code reads
 correct, behavior suspect. Re-run first next session.
-NOT done (re-dispatch next session): seed-insensitivity + verdict-labeling
-investigation, silent-exception instrumentation, full visual audit (all 5 PNGs),
-30-seed × 3-difficulty marathon.
+Ran before stop (scripts in hermes scratch — re-run each takes ~1s to regenerate
+outputs): determinism driver (wop_det.py), 30-seed × 3-difficulty marathon
+(wop_marathon.py), edge-case suite (wop_edge.py — clean after fixing its own
+Unit() call signature: `Unit(kind, nation, x, y)`), silent-exception instrument
+(wop_silent.py). All outputs pruned at stop; findings never extracted — next
+session re-runs the scripts and extracts, no re-dispatch needed for these.
+NOT done: full visual audit (all 5 PNGs), worklog/wop-bughunt.md (never written).
 
 ### Open flags for the fix round (orchestrator-found)
 1. Playtest verdict-label mismatch: per-seed "MUTUAL ASSURED DESTRUCTION" vs
