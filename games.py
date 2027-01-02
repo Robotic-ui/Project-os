@@ -43,7 +43,8 @@ elif select == '3':
 elif select == '4':
     launch('Games', 'WOP', 'main.py')
 elif select == '5':
-    launch('Home.py')
+    # Home is the parent session — exiting returns to its menu loop.
+    sys.exit(0)
 else:
     print(Fore.RED + "Invalid option.")
     sys.exit(1)

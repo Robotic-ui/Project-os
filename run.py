@@ -2,6 +2,8 @@
 
 Run `python run.py` from the project root.
 If data/ is missing or empty, Setup.py runs first; otherwise Home.py launches.
+After a session ends (Exit, crash, or interrupt), the window offers a restart
+instead of dropping to a bare command prompt.
 """
 import os
 import subprocess
@@ -17,7 +19,7 @@ def data_is_ready():
     return any(os.path.isfile(os.path.join(data_dir, f)) for f in os.listdir(data_dir))
 
 
-def main():
+def one_session():
     os.chdir(PROJECT_ROOT)
     if not data_is_ready():
         os.makedirs(os.path.join(PROJECT_ROOT, "data"), exist_ok=True)
@@ -25,14 +27,29 @@ def main():
         result = subprocess.run([sys.executable, "Setup.py"], cwd=PROJECT_ROOT)
         if result.returncode != 0:
             print(f"Setup.py exited with code {result.returncode}.", file=sys.stderr)
-            sys.exit(result.returncode)
     else:
         subprocess.run([sys.executable, "Home.py"], cwd=PROJECT_ROOT)
+
+
+def main():
+    while True:
+        one_session()
+        print()
+        print("[Inark OS] Session ended.")
+        print("Press ENTER to restart the OS, or close this window to quit.")
+        try:
+            input()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
 
 
 if __name__ == "__main__":
     try:
         main()
+    except KeyboardInterrupt:
+        print()
+        print("Interrupted - exiting.")
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)

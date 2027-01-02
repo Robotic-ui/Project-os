@@ -27,9 +27,14 @@ def ask(prompt):
         sys.exit(0)
 
 
-def launch(*parts):
-    """Launch with the same interpreter + absolute path (associations/cwd unreliable)."""
+def launch_gui(*parts):
+    """GUI app — opens its own window; the menu stays live (don't block)."""
     subprocess.Popen([sys.executable, os.path.join(HERE, *parts)])
+
+
+def launch_console(*parts):
+    """Console app sharing this window — wait for it, then return to the menu."""
+    subprocess.run([sys.executable, os.path.join(HERE, *parts)])
 
 
 def load_credentials():
@@ -145,37 +150,40 @@ print("""
 [7] Exit \n
 """)
 
-select = ask("/~# ")
+def main_menu(l_n, stored):
+    """Persistent menu session — loops until Exit (7)."""
+    while True:
+        select = ask("/~# ")
+        if select == '1':
+            launch_gui('Browser.py')
+        elif select == '2':
+            launch_gui('Editor.py')
+        elif select == '3':
+            launch_gui('fileExpl.py')
+        elif select == '4':
+            l_n, stored = bios_menu(l_n, stored)
+        elif select == '5':
+            print(Fore.GREEN + "Opening Terminal...")
+            time.sleep(0.8)
+            print(Fore.RED + "This Terminal is for Testing purposes **ONLY** and is in active development")
+            launch_console('term.py')
+        elif select == '6':
+            print(Fore.GREEN + "[+] Opening Games...")
+            time.sleep(0.6)
+            launch_console('games.py')
+        elif select == '7':
+            print(Fore.RED + "[-] Exiting Home screen...")
+            time.sleep(0.9)
+            print(Fore.RED + "[-] Logging out...\n")
+            print(Fore.GREEN + "Goodbye :)")
+            sys.exit()
+        else:
+            print(Fore.RED + "Invalid option.")
 
-if select == '1':
-    launch('Browser.py')
 
-elif select == '2':
-    launch('Editor.py')
-
-elif select == '3':
-    launch('fileExpl.py')
-
-elif select == '4':
-    l_n, stored = bios_menu(l_n, stored)
-
-elif select == '5':
-    print(Fore.GREEN + "Opening Terminal...")
-    time.sleep(0.8)
-    print(Fore.RED + "This Terminal is for Testing purposes **ONLY** and is in active development")
-    launch('term.py')
-
-elif select == '6':
-    print(Fore.GREEN + "[+] Opening Games...")
-    time.sleep(0.6)
-    launch('games.py')
-
-elif select == '7':
-    print(Fore.RED + "[-] Exiting Home screen...")
-    time.sleep(0.9)
-    print(Fore.RED + "[-] Logging out...\n")
-    print(Fore.GREEN + "Goodbye :)")
-    sys.exit()
-
-else:
-    print(Fore.RED + "Invalid option.")
+try:
+    main_menu(l_n, stored)
+except KeyboardInterrupt:
+    print()
+    print(Fore.YELLOW + "Interrupted - closing session.")
+    sys.exit(0)
