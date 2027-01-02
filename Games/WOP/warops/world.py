@@ -1,127 +1,140 @@
-"""World generation: seeded grid map, territories, cities, assets."""
-import random
+"""WOP world model (v2 frozen foundation).
 
-from .config import MAP_W, MAP_H, NATIONS
+Real-Earth map: equirectangular projection, WORLD_W x WORLD_H world units.
+The whole world fits the window (fixed camera — no pan/scroll). Country
+outlines, faction ownership and cities (population > 800k) are baked offline
+by tools/build_world_data.py (Natural Earth 110m + GeoNames cities5000) into
+data/world.json + data/cities.json.
 
-# Hand-authored continent outlines (80x24), each char expanded to a 2x2 block.
-MAP_ROWS = [
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~...^......^......^......^....~~~~~~~~~^......^......^......^......^~~~~~",
-    "~~~~~~~~..^......^......^......^.....~~~~~~~~~......^......^......^......^.~~~~~",
-    "~~~~~~~~.^......^......^......^......~~~~~~~~~.....^......^......^......^..~~~~~",
-    "~~~~~~~~^......^......^......^......^~~~~~~~~~....^......^......^......^...~~~~~",
-    "~~~~~~~~......^......^......^......^.~~~~~~~~~...^......^......^......^....~~~~~",
-    "~~~~~~~~.....^......^......^......^..~~~~~~~~~..^......^......^......^.....~~~~~",
-    "~~~~~~~~....^......^......^......^...~~~~~~~~~.^......^......^......^......~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~..^......^......^......^.....~~~~~~~~~~~~~~.^......^......^......^......~~",
-    "~~~~~~.^......^......^......^......~~~~~~~~~~~~~~^......^......^......^......^~~",
-    "~~~~~~^......^......^......^......^~~~~~~~~~~~~~~......^......^......^......^.~~",
-    "~~~~~~......^......^......^......^.~~~~~~~~~~~~~~.....^......^......^......^..~~",
-    "~~~~~~.....^......^......^......^..~~~~~~~~~~~~~~....^......^......^......^...~~",
-    "~~~~~~....^......^......^......^...~~~~~~~~~~~~~~...^......^......^......^....~~",
-    "~~~~~~...^......^......^......^....~~~~~~~~~~~~~~..^......^......^......^.....~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-]
+This module only LOADS that data; it never downloads or regenerates anything
+at runtime, and stays pygame-free so the pytest suite and the future native
+port run headless.
+"""
+from __future__ import annotations
 
-# Nation quadrants (grid coords, expanded 160x48)
-NATION_REGIONS = {
-    "AZURE": (0, 0, 79, 23),      # x0,y0,x1,y1 inclusive
-    "CRIMSON": (80, 0, 159, 23),
-    "AMBER": (0, 24, 79, 47),
-    "VERDANT": (80, 24, 159, 47),
-}
+import json
+import os
 
-# Fixed city anchors per nation (relative coords inside region)
-CITY_ANCHORS = {
-    "AZURE": [(20, 6), (30, 9), (12, 12)],
-    "CRIMSON": [(95, 6), (120, 9), (100, 12)],
-    "AMBER": [(16, 33), (28, 37), (10, 40)],
-    "VERDANT": [(96, 33), (125, 37), (100, 40)],
-}
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_DATA = os.path.join(_HERE, "data")
+
+# --- Window geometry (FROZEN — config.py imports these; never redefine) ---
+WORLD_W = 1600            # map width  in world units == 360 deg longitude
+WORLD_H = 800             # map height in world units == 180 deg latitude
+HUD_H = 100               # HUD strip below the map
+WINDOW_W = WORLD_W        # 1600
+WINDOW_H = WORLD_H + HUD_H  # 900
+
+OWN_CELL = 10             # world units per ownership-grid cell (frozen)
+
+_DATA_CACHE: dict = {}
+
+
+def load_data():
+    """Load + cache the baked world/city data (read-only, deterministic)."""
+    if not _DATA_CACHE:
+        with open(os.path.join(_DATA, "world.json"), encoding="utf-8") as fh:
+            world = json.load(fh)
+        with open(os.path.join(_DATA, "cities.json"), encoding="utf-8") as fh:
+            cities = json.load(fh)
+        _DATA_CACHE["world"] = world
+        _DATA_CACHE["cities"] = cities
+    return _DATA_CACHE["world"], _DATA_CACHE["cities"]
 
 
 class City:
-    def __init__(self, nation, x, y, population, name=None):
-        self.nation = nation
-        self.x = x
-        self.y = y
-        self.population = population
+    """One real-world city (pop > 800k): strike target + info popup."""
+    __slots__ = ("name", "iso2", "country", "faction", "lat", "lon",
+                 "max_population", "population", "x", "y", "capital", "alive")
+
+    def __init__(self, name, iso2, country, faction, lat, lon,
+                 population, x, y, capital=False):
+        self.name = name
+        self.iso2 = iso2
+        self.country = country          # resolved country name (or iso2)
+        self.faction = faction
+        self.lat = lat
+        self.lon = lon
         self.max_population = population
-        self.name = name or f"{nation} CITY"
+        self.population = population
+        self.x = float(x)
+        self.y = float(y)
+        self.capital = capital
         self.alive = True
 
     def damage(self, loss):
+        """Apply population loss; returns casualties actually inflicted."""
+        loss = int(min(loss, self.population))
         self.population -= loss
         if self.population <= 0:
-            self.population = 0
             self.alive = False
+        return loss
+
+    def __repr__(self):
+        return f"City({self.name!r}, pop={self.population:,}, faction={self.faction!r})"
 
 
 class Nation:
-    def __init__(self, name):
+    """A playable faction (real country name) owning a bloc of countries."""
+    __slots__ = ("name", "cities")
+
+    def __init__(self, name, cities=None):
         self.name = name
-        self.cities = []
-        self.silos = []   # deployed during buildup
-        self.subs = []
-        self.bombers = []
-        self.aa_sites = []
-        self.radar_sites = []
-        self.midcourse_sites = []
+        self.cities = list(cities or [])
 
     def total_population(self):
         return sum(c.population for c in self.cities)
 
-    def total_units(self):
-        return (len(self.silos) + len(self.subs) + len(self.bombers)
-                + len(self.aa_sites) + len(self.radar_sites) + len(self.midcourse_sites))
-
-
-def build_map():
-    """Return the 160x48 terrain grid from MAP_ROWS."""
-    grid = []
-    for r in range(MAP_H):
-        row = []
-        for c in range(MAP_W):
-            ch = MAP_ROWS[r // 2][(c // 2)]
-            row.append(ch)
-        grid.append(row)
-    return grid
+    def __repr__(self):
+        return f"Nation({self.name!r}, cities={len(self.cities)})"
 
 
 def nation_of(x, y):
-    for name, (x0, y0, x1, y1) in NATION_REGIONS.items():
-        if x0 <= x <= x1 and y0 <= y <= y1:
-            return name
-    return None
+    """Faction owning the map cell at (x, y) in world units, or None.
+
+    Coarse ownership lookup (OWN_CELL world units per cell) rasterized from
+    the baked polygons — used for placement legality and AI tile scanning.
+    Rendering uses the exact polygons instead.
+    """
+    world, _ = load_data()
+    own = world["meta"]["ownership"]
+    gx = int(x // own["cell"])
+    gy = int(y // own["cell"])
+    if gx < 0 or gy < 0 or gx >= own["gw"] or gy >= own["gh"]:
+        return None
+    val = own["grid"][gy * own["gw"] + gx]
+    return world["meta"]["nations"][val - 1] if val else None
 
 
 def build_world(seed=1):
-    """Build the full world (grid, nations, cities) from a seed."""
-    rng = random.Random(seed)
-    grid = build_map()
-    nations = {}
-    for name in NATIONS:
-        nations[name] = Nation(name)
-    for name, anchors in CITY_ANCHORS.items():
-        nat = nations[name]
-        for i, (cx, cy) in enumerate(anchors):
-            # snap to nearest land tile
-            best, bd = (cx, cy), None
-            for r in range(MAP_H):
-                for c in range(MAP_W):
-                    if grid[r][c] in (".", "^") and nation_of(c, r) == name:
-                        d = (c - cx) ** 2 + (r - cy) ** 2
-                        if bd is None or d < bd:
-                            bd, best = d, (c, r)
-            cx, cy = best
-            pop = rng.randint(10, 50) * 1_000_000
-            nat.cities.append(City(name, cx, cy, pop, name=f"{name} CITY {i+1}"))
-    return {"grid": grid, "nations": nations, "seed": seed}
+    """Build the v2 world: baked countries, ownership grid, live City
+    objects grouped into Nation objects.
+
+    The baked data is seed-independent; `seed` is accepted for API
+    compatibility with v1 callers and future procedural decoration.
+    """
+    world, cities_doc = load_data()
+    meta = world["meta"]
+    countries = world["countries"]
+    country_names = {c["iso2"]: c["name"] for c in countries
+                     if c["iso2"] and c["iso2"] != "-99"}
+    nations = {name: Nation(name) for name in meta["nations"]}
+    cities = []
+    for cd in cities_doc["cities"]:
+        city = City(cd["name"], cd["iso2"],
+                    country_names.get(cd["iso2"], cd["iso2"]),
+                    cd["faction"], cd["lat"], cd["lon"],
+                    cd["population"], cd["x"], cd["y"],
+                    capital=cd.get("capital", False))
+        cities.append(city)
+        if city.faction in nations:
+            nations[city.faction].cities.append(city)
+    return {
+        "w": meta["w"],
+        "h": meta["h"],
+        "seed": seed,
+        "countries": countries,
+        "nations": nations,
+        "ownership": meta["ownership"],
+        "cities": cities,
+    }

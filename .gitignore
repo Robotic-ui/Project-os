@@ -1,6 +1,8 @@
 __pycache__/
 *.pyc
 data/
+# WOP v2 baked map data (public-domain Natural Earth + GeoNames CC BY, no credentials)
+!Games/WOP/warops/data/
 worklog/
 .venv/
 password.pass
