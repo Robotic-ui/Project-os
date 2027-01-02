@@ -1,6 +1,7 @@
 from tkinter import *
 from tkinter import messagebox
 from tkinter import filedialog
+from tkinter import ttk
 import os
 
 class FileExplorer:
@@ -20,7 +21,7 @@ class FileExplorer:
     top.pack(fill=X,padx=5,pady=5)
 
     Label(top,text="Drive:").pack(side=LEFT)
-    self.drivebox = Combobox(top,textvariable=self.drivevar,values=self.drives,state="readonly",width=8)
+    self.drivebox = ttk.Combobox(top,textvariable=self.drivevar,values=self.drives,state="readonly",width=8)
     self.drivebox.pack(side=LEFT,padx=5)
     self.drivebox.bind("<<ComboboxSelected>>",lambda e: self.navigate(self.drivevar.get()))
 
@@ -30,9 +31,9 @@ class FileExplorer:
     self.backbutton.pack(side=RIGHT,padx=5)
 
     # Current path label
-    self.pathlabel = Label(self.root,textvariable=StringVar(""),relief=SUNKEN,anchor=W,padx=5)
+    self.pathvar = StringVar()
+    self.pathlabel = Label(self.root,textvariable=self.pathvar,relief=SUNKEN,anchor=W,padx=5)
     self.pathlabel.pack(fill=X,padx=5,pady=2)
-    self.pathvar = self.pathlabel["textvariable"]
 
     # Listbox of files/dirs
     self.listbox = Listbox(self.root,relief=GROOVE,font=("times new roman",12,"bold"))
