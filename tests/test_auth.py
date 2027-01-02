@@ -109,3 +109,24 @@ def test_future_timestamp_lockout_clears(tmp_path, monkeypatch):
     auth.save_lockout(auth.MAX_FAILURES, 5000.0, lock)  # future ts = tampered file
     is_locked, remaining = auth.locked(path=lock)
     assert not is_locked and remaining == 0
+
+def test_record_failure_atomic_under_threads(tmp_path):
+    # Threads racing record_failure must not lose counts (atomic lockout)
+    import threading
+    lock = str(tmp_path / 'auth.lockout')
+    n = 25
+    errors = []
+
+    def worker():
+        try:
+            auth.record_failure(path=lock)
+        except Exception as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=worker) for _ in range(n)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors
+    assert auth.load_lockout(lock)[0] == n

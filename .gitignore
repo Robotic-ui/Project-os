@@ -4,3 +4,4 @@ data/
 worklog/
 .venv/
 password.pass
+.pytest_cache/

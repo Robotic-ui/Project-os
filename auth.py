@@ -83,6 +83,28 @@ def get_password(prompt):
         return input(prompt)
 
 
+def _acquire_lock(lock_path, timeout=5.0):
+    """Sibling .lock file via O_CREAT|O_EXCL with retry/timeout. Returns fd or None."""
+    start = time.time()
+    while True:
+        try:
+            return os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except OSError:
+            if time.time() - start >= timeout:
+                return None  # fail open after timeout
+            time.sleep(0.005)
+
+
+def _release_lock(fd, lock_path):
+    if fd is None:
+        return
+    try:
+        os.close(fd)
+        os.remove(lock_path)
+    except OSError:
+        pass  # Windows: delete may fail on an open file — stale lock is fine
+
+
 def load_lockout(path=LOCKOUT_FILE):
     try:
         with open(path, "r") as f:
@@ -102,23 +124,33 @@ def save_lockout(failures, timestamp, path=LOCKOUT_FILE):
 
 def locked(path=LOCKOUT_FILE):
     """Return (is_locked, remaining_seconds)."""
-    failures, timestamp = load_lockout(path)
-    elapsed = time.time() - timestamp
-    # Future timestamps (tampered lockout file) fall through to the clear branch
-    if failures >= MAX_FAILURES and timestamp and 0 <= elapsed < LOCKOUT_SECONDS:
-        remaining = int(LOCKOUT_SECONDS - elapsed)
-        return True, max(0, remaining)
-    # Expired — clear
-    if failures >= MAX_FAILURES:
-        save_lockout(0, 0, path)
-    return False, 0
+    lock_path = path + ".lock"
+    fd = _acquire_lock(lock_path)
+    try:
+        failures, timestamp = load_lockout(path)
+        elapsed = time.time() - timestamp
+        # Future timestamps (tampered lockout file) fall through to the clear branch
+        if failures >= MAX_FAILURES and timestamp and 0 <= elapsed < LOCKOUT_SECONDS:
+            remaining = int(LOCKOUT_SECONDS - elapsed)
+            return True, max(0, remaining)
+        # Expired — clear
+        if failures >= MAX_FAILURES:
+            save_lockout(0, 0, path)
+        return False, 0
+    finally:
+        _release_lock(fd, lock_path)
 
 
 def record_failure(path=LOCKOUT_FILE):
-    failures, _ = load_lockout(path)
-    count = failures + 1
-    save_lockout(count, time.time(), path)
-    return count
+    lock_path = path + ".lock"
+    fd = _acquire_lock(lock_path)
+    try:
+        failures, _ = load_lockout(path)
+        count = failures + 1
+        save_lockout(count, time.time(), path)
+        return count
+    finally:
+        _release_lock(fd, lock_path)
 
 
 def reset_failures(path=LOCKOUT_FILE):

@@ -7,13 +7,9 @@ Quick-lookup state doc. Full audit evidence lives in `worklog/` (gitignored).
 - **[Accepted] 2021 credential string in git history** — root `password.pass` (commit `a167155`) contained a trivial 2021 test value; removed from tracking + disk + `.gitignore`. History intentionally NOT rewritten (mock-project test password; rewriting published history is worse than the residue).
 - **[Accepted] Lockout is a local JSON file** — `data/auth.lockout` tampering (garbage JSON / deletion) resets failures; future timestamps now clear instead of locking ~1h. An attacker who can write `data/` can overwrite credentials anyway — the lockout defends interactive guessing only. Insufficient for a real OS (needs OS-level account integration).
 - **[Accepted] WOP verdict thresholds are population-share based** — deliberate deviation from DESIGN §2 zero-population wording (Phase 4d) so matches can be won/lost; flagged at the time, Administrator aware.
-- **[Accepted] Lockout counter updates are non-atomic** (load-modify-save) — concurrent logins can race and lose counts. Single-user mock OS; noted by pen-test, not chased.
-- **[Open] GUI apps are outside the windowless gate** — fileExpl/Browser/Editor can't be headless-tested here; covered by py_compile + manual playtest only. fileExpl is full-disk by design (no app-root restriction — that is its function as an OS file explorer).
+- **[Open→partial] GUI apps & individual games: compile-gated only** — smoke gate check #11 compile-verifies fileExpl/Editor/Browser/Snake/Pong/Tetris; behavioral coverage still requires real windows (manual playtest — no-windows order). WOP is the exception: fully headless (`--smoke` + 34 pytest). fileExpl is full-disk by design (no app-root restriction — that is its function as the OS file explorer).
 - **[Open] PyQt5 not installed** — Browser.py is optional (commented out in requirements.txt); errors without it.
-- **[Open] Individual GUI games (Snake/Pong/Tetris) are not smoke-tested** — they launch real windows; excluded by the Administrator's no-windows order. WOP is covered headlessly (`--smoke` + 34 pytest).
-- **[Open] Long-path (MAX_PATH 260) handling in file tools unverified** — tester round stopped by the Administrator before coverage landed.
 - **[Info] Legacy plaintext credentials persist until first login** — `data/` files written before the security phase upgrade on first successful verification (auto-migration, E2E-verified).
-- **[Info] Home.py confirm-password compare uses `!=`** — user-typed self-compare, not a secret-vs-secret channel; no meaningful timing sideband.
 
 ## Phase 0 — Baseline
 - Fresh clone, commit `f853959`, zero fixes applied. 41-item bug catalog existed (all files broken to varying degrees).
@@ -215,3 +211,23 @@ wrote `auth.py` then hit an approval wall; remaining wiring completed by the orc
   worker commit `9533853`.
 - Regression tests added: BOM-stored verify, unicode legacy migration, iteration-downgrade
   rejection, future-timestamp lockout clear (test_auth now 9 tests).
+
+### Known-issues reduction round (2027-01-01, post-docs)
+Worker squad (2 agents) closed four items from the consolidated list above:
+- **Atomic lockout counter** — `auth.py` serializes load-modify-save with a sibling
+  `<path>.lock` file (`O_CREAT|O_EXCL`, 5ms retry / 5s timeout, fail-open so login
+  never blocks permanently). `locked()` + `record_failure()` wrapped; JSON schema and
+  public API unchanged. Regression test: 25 threads racing `record_failure` → exact
+  final count (test_auth now 10 tests).
+- **Confirm-password compare** — `Home.py` BIOS change-password now uses
+  `hmac.compare_digest` on utf-8 bytes (unicode-safe).
+- **Long-path handling VERIFIED** — probes (scratch, 304/267-char paths) confirmed
+  graceful behavior: `fileExpl._refresh` catches `OSError` → empty list; `Editor`
+  open/save catch `Exception` → messagebox. Windows raises `FileNotFoundError`
+  (WinError 3) on deep paths — no silent truncation. No bugs found. Path logic lives
+  inside GUI callbacks (not headless-separable) — verified by code review + compile.
+- **GUI/games compile gate** — smoke gate 10 → 11 checks: compile-only verification of
+  fileExpl/Editor/Browser/Snake/Pong/Tetris (each opens a window on import, so
+  import-based checks are unsafe; py_compile is the honest headless check).
+Gates after the round: test_auth 10/10, WOP 34/34, smoke 11/11, py_compile clean.
+Structure cleanup: regenerable caches purged, `.pytest_cache/` added to `.gitignore`.

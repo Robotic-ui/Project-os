@@ -1,4 +1,5 @@
 import sys
+import hmac
 import time
 import os
 import socket
@@ -102,7 +103,7 @@ def bios_menu(l_n, stored):
                 return l_n, stored
             if not new_p:
                 print(Fore.RED + "Password cannot be empty.")
-            elif new_p != confirm_p:
+            elif not hmac.compare_digest(new_p.encode("utf-8"), confirm_p.encode("utf-8")):
                 print(Fore.RED + "Passwords do not match.")
             else:
                 auth.store_password(new_p, PASSWORD_FILE)
