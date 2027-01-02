@@ -94,10 +94,107 @@ def setup_home_check():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def games_invalid_option_check():
+    try:
+        r = subprocess.run([INTERPRETER, "games.py"], input="9\n", capture_output=True, text=True, timeout=60, cwd=PROJECT_ROOT)
+        combined = (r.stdout + r.stderr).lower()
+        if r.returncode != 0 and "invalid" in combined and "traceback" not in combined:
+            record("games.py invalid option", "PASS", f"exit {r.returncode}, invalid-option message")
+        else:
+            record("games.py invalid option", "FAIL", f"exit {r.returncode}: {r.stdout.strip()[:200]}")
+    except subprocess.TimeoutExpired:
+        record("games.py invalid option", "FAIL", "timed out")
+
+
+def games_eof_check():
+    try:
+        r = subprocess.run([INTERPRETER, "games.py"], input="", capture_output=True, text=True, timeout=60, cwd=PROJECT_ROOT)
+        combined = (r.stdout + r.stderr).lower()
+        if r.returncode == 0 and "traceback" not in combined and "eoferror" not in combined:
+            record("games.py EOF", "PASS", "clean exit")
+        else:
+            record("games.py EOF", "FAIL", f"exit {r.returncode}: {r.stdout.strip()[:200]}")
+    except subprocess.TimeoutExpired:
+        record("games.py EOF", "FAIL", "timed out")
+
+
+def term_cd_spaces_check():
+    tmp = tempfile.mkdtemp(prefix="inark_cd_")
+    try:
+        sub = os.path.join(tmp, "some dir with spaces")
+        os.makedirs(sub)
+        r = subprocess.run([INTERPRETER, os.path.join(PROJECT_ROOT, "term.py")], input='cd "some dir with spaces"\nexit\n', capture_output=True, text=True, timeout=60, cwd=tmp)
+        combined = (r.stdout + r.stderr).lower()
+        if r.returncode == 0 and "traceback" not in combined and ("error" in combined or "some dir with spaces" in combined):
+            record("term.py cd with spaces", "PASS", f"exit {r.returncode}")
+        else:
+            record("term.py cd with spaces", "FAIL", f"exit {r.returncode}: {r.stdout.strip()[:200]}")
+    except subprocess.TimeoutExpired:
+        record("term.py cd with spaces", "FAIL", "timed out")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def term_ping_flag_guard_check():
+    try:
+        r = subprocess.run([INTERPRETER, "term.py"], input="ping -n example\nexit\n", capture_output=True, text=True, timeout=60, cwd=PROJECT_ROOT)
+        combined = (r.stdout + r.stderr).lower()
+        if r.returncode == 0 and "invalid host" in combined and "traceback" not in combined:
+            record("term.py ping flag guard", "PASS", "invalid-host rejection")
+        else:
+            record("term.py ping flag guard", "FAIL", f"exit {r.returncode}: {r.stdout.strip()[:200]}")
+    except subprocess.TimeoutExpired:
+        record("term.py ping flag guard", "FAIL", "timed out")
+
+
+def setup_missing_data_check():
+    tmp = tempfile.mkdtemp(prefix="inark_setup_")
+    try:
+        # copy repo WITHOUT data/ (no data files at all)
+        for item in os.listdir(PROJECT_ROOT):
+            src = os.path.join(PROJECT_ROOT, item)
+            dst = os.path.join(tmp, item)
+            if os.path.isdir(src):
+                if item in (".git", "__pycache__", ".venv", "worklog", "tests", "data"):
+                    continue
+                shutil.copytree(src, dst)
+            else:
+                shutil.copy2(src, dst)
+        r = subprocess.run([INTERPRETER, "Setup.py"], input="2\n", capture_output=True, text=True, timeout=60, cwd=tmp)
+        combined = (r.stdout + r.stderr).lower()
+        if "missing" in combined and "traceback" not in combined:
+            record("Setup.py missing data", "PASS", f"exit {r.returncode}, missing-data message")
+        else:
+            record("Setup.py missing data", "FAIL", f"exit {r.returncode}: {r.stdout.strip()[:200]}")
+    except subprocess.TimeoutExpired:
+        record("Setup.py missing data", "FAIL", "timed out")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def wop_smoke_check():
+    env = dict(os.environ)
+    env["SDL_VIDEODRIVER"] = "dummy"
+    try:
+        r = subprocess.run([INTERPRETER, "Games/WOP/main.py", "--smoke", "--frames", "5"], capture_output=True, text=True, timeout=120, cwd=PROJECT_ROOT, env=env)
+        if r.returncode == 0:
+            record("WOP launcher headless smoke", "PASS", "exit 0 with dummy SDL driver")
+        else:
+            record("WOP launcher headless smoke", "FAIL", f"exit {r.returncode}: {r.stdout.strip()[:200]}")
+    except subprocess.TimeoutExpired:
+        record("WOP launcher headless smoke", "FAIL", "timed out")
+
+
 def main():
     compile_ok, _ = compile_check()
     term_check(compile_ok)
     setup_home_check()
+    games_invalid_option_check()
+    games_eof_check()
+    term_cd_spaces_check()
+    term_ping_flag_guard_check()
+    setup_missing_data_check()
+    wop_smoke_check()
 
     passed = sum(1 for _, s, _ in results if s == "PASS")
     failed = sum(1 for _, s, _ in results if s == "FAIL")

@@ -34,7 +34,7 @@ Left as-is (harmless, noted in review): Editor save trailing newline; fileExpl b
 
 ## Phase 3 — Integration / test results (post-Phase 2b)
 - `python -m py_compile`: 12/12 files OK.
-- `python tests/smoke_test.py`: 4/4 PASS (compile gate, term piped run, Setup option 1, Home exit), exit 0.
+- `python tests/smoke_test.py`: 10/10 PASS (compile gate, term piped run, Setup option 1, Home exit, games.py invalid option, games.py EOF, term.py cd with spaces, term.py ping flag guard, Setup.py missing data, WOP headless smoke), exit 0.
 - EOF guard verified: truncated piped stdin → "No more input - exiting.", exit 0.
 - Browser.py: degrades gracefully without QtWebEngine (friendly message, exit 0).
 - Phase 2b commit: see `git log` (this commit); pushed on next user-initiated turn.
