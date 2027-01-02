@@ -1,6 +1,13 @@
 """STANDBY menu model (pygame-free): nation + difficulty selection."""
 
-from .config import NATIONS
+try:
+    from .config import NATIONS as _CONFIG_NATIONS
+except Exception:
+    _CONFIG_NATIONS = None
+
+# Contract §4 fallback if config.py hasn't landed the v2 roster yet.
+_CONTRACT_NATIONS = ["USA", "RUSSIA", "CHINA", "UK"]
+NATIONS = _CONFIG_NATIONS if _CONFIG_NATIONS and "USA" in _CONFIG_NATIONS else _CONTRACT_NATIONS
 
 DIFFICULTIES = ["easy", "normal", "hard"]
 
@@ -28,6 +35,22 @@ class MenuModel:
     @property
     def difficulty(self):
         return self.difficulties[self.difficulty_index]
+
+    @property
+    def nation_index(self):
+        return self._nation_index
+
+    @nation_index.setter
+    def nation_index(self, v):
+        self._nation_index = v
+
+    @property
+    def difficulty_index(self):
+        return self._difficulty_index
+
+    @difficulty_index.setter
+    def difficulty_index(self, v):
+        self._difficulty_index = v
 
     def handle_key(self, key):
         """Normalize pygame key to a string; returns True if started/quit."""
@@ -60,6 +83,4 @@ class MenuModel:
         return False
 
     def cursor_text(self):
-        if self.stage == 0:
-            return ">"
         return ">"

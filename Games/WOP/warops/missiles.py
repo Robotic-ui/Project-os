@@ -1,13 +1,13 @@
 """Missile flight sim, interception layers, detonation and blast damage."""
 
-from .config import YIELDS, MIDCOURSE_INTERCEPT, AA_HIT, RADAR_RANGE, MIDCOURSE_RANGE, AA_RANGE
+from .config import YIELDS, MIDCOURSE_INTERCEPT, AA_HIT, ABM_INTERCEPT
 
 
 class Missile:
     """A launched projectile heading toward a target city.
 
-    kind: "icbm" (silo), "slbm" (sub), or "bomber" — decides which
-    interception layers can engage it (DESIGN §5).
+    kind: "icbm" (silo/silo_field/tel), "slbm" (sub), or "bomber" — decides
+    which interception layers can engage it.
     """
 
     def __init__(self, nation, start_x, start_y, target, yield_tier, rng=None, kind="icbm"):
@@ -30,7 +30,6 @@ class Missile:
         return min(1.0, self.elapsed / self.flight_time)
 
     def position(self):
-        """Current grid position (linear interpolation with simple arc)."""
         p = self.progress()
         x = self.sx + (self.target.x - self.sx) * p
         y = self.sy + (self.target.y - self.sy) * p
@@ -54,6 +53,11 @@ def roll_intercept(kind, rng, tech=None):
         if tech is not None:
             chance += tech.midcourse_bonus()
         return rng.random() < chance
+    if kind == "abm":
+        chance = ABM_INTERCEPT
+        if tech is not None and hasattr(tech, "abm_bonus"):
+            chance += tech.abm_bonus()
+        return rng.random() < chance
     if kind == "aa":
         chance = AA_HIT
         if tech is not None:
@@ -64,11 +68,13 @@ def roll_intercept(kind, rng, tech=None):
 
 def detonate(missile, world, rng):
     """Resolve detonation: population loss scaled by yield and proximity.
-    Returns (population_lost, blast_radius)."""
+
+    Returns list of (city, losses) for every city that took losses > 0
+    (target + blast radius).
+    """
     blast = missile.yield_def["blast"]
     loss_frac = missile.yield_def["pop_loss"]
-    # proximity factor: target always gets full loss; nearby cities get scaled
-    pop_lost = 0
+    hits = []
     for nation in world["nations"].values():
         for city in nation.cities:
             if not city.alive:
@@ -78,5 +84,6 @@ def detonate(missile, world, rng):
                 frac = loss_frac * max(0.2, 1.0 - d / (blast + 1))
                 lost = int(city.population * frac)
                 city.damage(lost)
-                pop_lost += lost
-    return pop_lost, blast
+                if lost > 0:
+                    hits.append((city, lost))
+    return hits

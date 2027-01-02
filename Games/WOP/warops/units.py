@@ -2,6 +2,34 @@
 
 from .config import UNIT_COSTS, TECH_COSTS, START_POINTS
 
+# 12-kind v2 roster (contract §5)
+STATIC_KINDS = {"silo", "silo_field", "aa", "radar", "midcourse", "abm"}
+MOBILE_KINDS = {"tel", "sub", "bomber", "cruiser", "carrier", "fighter"}
+STRIKE_KINDS = {"silo", "silo_field", "tel", "sub", "bomber"}
+
+UNIT_WARHEADS = {
+    "silo": 8,
+    "silo_field": 16,
+    "tel": 4,
+    "sub": 5,
+    "bomber": 1,
+    "cruiser": 0,
+    "carrier": 0,
+    "fighter": 0,
+    "aa": 0,
+    "radar": 0,
+    "midcourse": 0,
+    "abm": 0,
+}
+
+MISSILE_KIND = {
+    "silo": "icbm",
+    "silo_field": "icbm",
+    "tel": "icbm",
+    "sub": "slbm",
+    "bomber": "bomber",
+}
+
 
 class TechTree:
     """3 tracks x 3 tiers per nation, bought with stockpile points."""
@@ -42,26 +70,32 @@ class TechTree:
     def midcourse_bonus(self):
         return self.levels["defense"] * 0.1
 
+    def abm_bonus(self):
+        return self.levels["defense"] * 0.05
+
     def yield_tier(self):
         return min(self.levels["yield"], 2)
 
 
 class Unit:
-    """A deployable unit (silo, sub, bomber, AA, radar, midcourse)."""
+    """A deployable unit (12-kind v2 roster)."""
 
     def __init__(self, kind, nation, x, y):
         self.kind = kind
         self.nation = nation
         self.x = x
         self.y = y
-        self.warhead_count = {
-            "silo": 8, "sub": 5, "bomber": 1,
-            "aa": 0, "radar": 0, "midcourse": 0,
-        }.get(kind, 0)
+        self.warhead_count = UNIT_WARHEADS.get(kind, 0)
         self.alive = True
+        self.dest = None               # (x, y) tuple or None
+        self.last_fire = None          # time of last unit-vs-unit engagement
+        self.last_replenish = None     # carrier replenish timestamp
 
     def cost(self):
         return UNIT_COSTS[self.kind]
+
+    def is_static(self):
+        return self.kind in STATIC_KINDS
 
 
 class Stockpile:
