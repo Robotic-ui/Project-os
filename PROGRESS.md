@@ -231,3 +231,76 @@ Worker squad (2 agents) closed four items from the consolidated list above:
   import-based checks are unsafe; py_compile is the honest headless check).
 Gates after the round: test_auth 10/10, WOP 34/34, smoke 11/11, py_compile clean.
 Structure cleanup: regenerable caches purged, `.pytest_cache/` added to `.gitignore`.
+
+## WOP v2 rebuild (2027-01-02 overnight) — `7de9e5f` (foundation) + `adb7ed5` (integration, pushed)
+
+Admin spec: DEFCON/WarGames-faithful rebuild — real faction names, real continent
+outlines as vector art (no ASCII), 12-unit nuclear-only roster (no conventional
+units), every unit movable except static installations, per-unit counters, city
+popups (real cities ≥800k), flashing ~30s death counters, FIXED camera (whole
+world fits window; 1 world unit == 1 screen pixel).
+
+### Done + verified (orchestrator gates, not self-reports)
+- Foundation `7de9e5f`: baked world data (Natural Earth 110m → 177 countries;
+  GeoNames cities5000 → 704 cities ≥800k; Cold-War blocs → USA/RUSSIA/CHINA/UK;
+  160x80 ownership grid), frozen pygame-free loader (`warops/world.py`),
+  `tests/test_world.py` 7/7.
+- Integration `adb7ed5` (16 files, +1,275/−453): 12-kind roster (silo,
+  silo_field, tel, sub, bomber, cruiser, carrier, fighter, aa, radar, midcourse,
+  abm); static/mobile movement (`order_move`); counter matrix (radar detect →
+  midcourse → ABM → AA missile layers; cruiser↔sub ASW 0.35, fighter↔bomber
+  0.50, aa↔air units 0.60, carrier fighter-replenish 45s cap 2); death counters
+  (TTL 30s, one active per city, refresh-not-stack); ownership-grid AI targeting
+  direct opponent only; vector continent renderer (pre-rendered static map +
+  12 vector sprite types); mouse UI (city popup §11 facts, select→move, deploy
+  menu, strike-unit→enemy-city launch targeting); STANDBY real names; main.py
+  USA/RUSSIA defaults + `--smoke`.
+- Gates: compileall clean; pytest 49/49; `main.py --smoke` exit 0; sim core
+  pygame-free; playtest + visual harnesses run to completion; frame vision-check
+  confirms vector continents, faction fills, vector sprites, live "DEAD: N"
+  counters, full HUD (no ASCII terrain/glyphs).
+- Worker reports: `worklog/wop-sim.md`, `worklog/wop-render.md` (repo root).
+
+### Reviewer audit (completed 05:45 — `Games/WOP/worklog/wop-review.md`)
+- §2–§12 all PASS (file:line evidence in worklog). Tree hygiene clean: only the
+  16 worker-owned files changed; frozen foundation untouched.
+- §13 FAIL (test coverage): fighter→bomber, aa→air units, carrier replenish,
+  unit-combat cooldown, carrier cap (+ launch cooldowns) untested.
+- Deviation verdicts: menu nation fallback = dead code (remove); visual_playtest
+  synthetic death counter = masking (remove); main.py/visual_playtest try/except
+  around AI calls = now swallows errors (remove); `_selected_unit` hook = safe
+  (document); fighter-kill ordering fix = sound (keep); balanced doctrine
+  no-defense = acceptable (document); ABM hard-only = acceptable.
+- Reviewer's "missing worker worklogs" note = path mix-up (they exist at repo
+  root `worklog/`).
+
+### Bug-hunt round (stopped by Administrator 06:13 — partial)
+Verified pre-stop: performance (buildup tick mean 0.021ms/max 7.6ms; full match
+wall 0.097s — huge headroom vs 60s gate); `order_move` validation (statics→False,
+out-of-bounds→False); free-cell cache (1015 cells, invalidation on deploy).
+UNRESOLVED lead: carrier-replenish probe (hermes scratch `wop_carrier.py`) showed
+fighters=1 stable over 90s with `last_replenish` frozen at 0.1 — code reads
+correct, behavior suspect. Re-run first next session.
+NOT done (re-dispatch next session): seed-insensitivity + verdict-labeling
+investigation, silent-exception instrumentation, full visual audit (all 5 PNGs),
+30-seed × 3-difficulty marathon.
+
+### Open flags for the fix round (orchestrator-found)
+1. Playtest verdict-label mismatch: per-seed "MUTUAL ASSURED DESTRUCTION" vs
+   aggregate "TOTAL VICTORY" for the same difficulty.
+2. Seed-insensitive trajectories: normal identical across 10 seeds (375.5s / 33
+   launches / 1494M pop lost); hard same duration/launch count — check seed
+   wiring into sim RNG.
+3. "balanced" doctrine (normal) deploys zero defense units → zero intercepts at
+   normal (MC/AA/ASW all 0.00).
+4. Verdict homogeneity: normal/hard 10/10 TOTAL VICTORY; only easy diverse.
+5. Visual polish: DEAD counter text overlaps explosion + itself; gray Antarctica
+   band reads as placeholder (correct per data — neutral — but visual weight).
+6. Carrier-replenish behavior lead (above).
+
+### Next session
+Fix round: reviewer's 9-item fix list + flags 1–6 → re-gate (twice if
+balance-sensitive) → docs (DESIGN.md v2 section, ARCHITECTURE.md module map) →
+re-dispatch bug-hunter → final report + options menu to Administrator (bloc
+borders, roster tuning, carrier counter, population-density data, zoom,
+free-for-all AI mode, balanced-doctrine defense).
